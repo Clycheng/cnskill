@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnskill.org/schema/sources.schema.json",
+  "title": "来源元数据 sources.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "title", "kind", "fetched_at", "content_hash"],
+    "additionalProperties": false,
+    "properties": {
+      "id": {"type": "string", "pattern": "^S\\d{2,3}$"},
+      "title": {"type": "string", "minLength": 1},
+      "author": {"type": ["string", "null"]},
+      "kind": {"enum": ["upload", "url", "search", "model_knowledge"]},
+      "url": {"type": ["string", "null"]},
+      "path": {"type": ["string", "null"], "description": "上传文件的原文件名"},
+      "sections": {"type": "array", "items": {"type": "string"}, "description": "实际用到的章节"},
+      "fetched_at": {"type": "string"},
+      "content_hash": {"type": "string"}
+    }
+  }
+}

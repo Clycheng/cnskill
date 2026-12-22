@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cnskill-api"
+version = "0.1.0"
+description = "CNskill 后端：任务编排、Skill 存储、试用与导出"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = [
+  "cnskill-gen",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy>=2.0",
+  "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.setuptools.packages.find]
+include = ["cnskill_api*"]

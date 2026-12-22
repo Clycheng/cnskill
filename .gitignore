@@ -1,3 +1,10 @@
 _site/
 __pycache__/
 .DS_Store
+.venv/
+data/
+node_modules/
+.next/
+*.egg-info/
+.pytest_cache/
+.env

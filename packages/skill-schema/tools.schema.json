@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnskill.org/schema/tools.schema.json",
+  "title": "工具声明 tools.json（OpenAI tools 格式）",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["type", "function"],
+    "additionalProperties": false,
+    "properties": {
+      "type": {"const": "function"},
+      "function": {
+        "type": "object",
+        "required": ["name", "description", "parameters"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-zA-Z0-9_-]{1,64}$"},
+          "description": {"type": "string", "minLength": 2, "description": "中文说明"},
+          "parameters": {"type": "object", "required": ["type"], "properties": {"type": {"const": "object"}}}
+        }
+      }
+    }
+  }
+}

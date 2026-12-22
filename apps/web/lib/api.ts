@@ -1,0 +1,153 @@
+// 与 apps/api 的接口约定。浏览器端走同源 /api（由 next.config 转发），服务端渲染直接访问 API_ORIGIN。
+
+export type JobStatus = "queued" | "running" | "needs_input" | "succeeded" | "failed";
+
+export interface JobEvent {
+  stage: string;
+  message: string;
+  progress: number;
+  level: "info" | "warning" | "error";
+}
+
+export interface Job {
+  id: string;
+  requirement: string;
+  status: JobStatus;
+  questions: string[];
+  answers: Record<string, string>;
+  plan: { name_zh: string; slug: string; goal: string; permissions: string[] } | null;
+  events: JobEvent[];
+  error: string | null;
+  result: { slug: string; version: string } | null;
+  stats: {
+    sources: number;
+    chunks_total: number;
+    chunks_used: number;
+    candidates: number;
+    rejected_quotes: number;
+    verified: number;
+    cards: number;
+    tests: number;
+  } | null;
+  created_at: string;
+}
+
+export interface SkillSummary {
+  slug: string;
+  name_zh: string;
+  description_zh: string;
+  tags: string[];
+  latest_version: string;
+  updated_at: string;
+}
+
+export interface SkillDetail extends SkillSummary {
+  versions: { version: string; passed: boolean; mode: string; created_at: string; job_id: string }[];
+}
+
+export interface TestResult {
+  id: string;
+  name: string;
+  kind: "should_trigger" | "should_not_trigger" | "output";
+  passed: boolean;
+  detail: string;
+  judge_score?: number;
+}
+
+export interface SourceMeta {
+  id: string;
+  title: string;
+  author?: string | null;
+  kind: "upload" | "url" | "search" | "model_knowledge";
+  url?: string | null;
+  path?: string | null;
+  sections?: string[];
+  fetched_at?: string;
+}
+
+export interface SkillVersionDetail {
+  slug: string;
+  version: string;
+  mode: "llm" | "mock";
+  passed: boolean;
+  report: {
+    passed: boolean;
+    errors: string[];
+    warnings: string[];
+    tests: { total?: number; passed?: number; results?: TestResult[]; judge_score?: number | null };
+    judge_score: number | null;
+    checked_at: string;
+  };
+  manifest: {
+    id: string;
+    version: string;
+    name_zh: string;
+    description_zh: string;
+    tags: string[];
+    permissions: string[];
+    capabilities?: { slug: string; title: string }[];
+    generator: { mode: string; model?: string };
+  };
+  sources: SourceMeta[];
+  files: string[];
+  job_id: string;
+}
+
+export interface Health {
+  ok: boolean;
+  llm_mode: "llm" | "mock";
+  model: string;
+  search_provider: string;
+  judge: boolean;
+}
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
+function base(): string {
+  if (typeof window !== "undefined") return "";
+  return process.env.API_ORIGIN ?? "http://localhost:8000";
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${base()}${path}`, { cache: "no-store", ...init });
+  } catch {
+    throw new ApiError("连不上后端服务，请确认 API 已启动", 0);
+  }
+  if (!res.ok) {
+    let message = `请求失败（${res.status}）`;
+    try {
+      const body = await res.json();
+      if (typeof body.detail === "string") message = body.detail;
+      else if (Array.isArray(body.detail)) message = body.detail.map((d: { msg: string }) => d.msg).join("；");
+    } catch {
+      /* 响应不是 JSON 时保留默认说明 */
+    }
+    throw new ApiError(message, res.status);
+  }
+  return (await res.json()) as T;
+}
+
+export function postJson<T>(path: string, body: unknown): Promise<T> {
+  return api<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+export const PERMISSION_ZH: Record<string, string> = {
+  read_only: "只读",
+  write_files: "写文件",
+  run_commands: "执行命令",
+  network: "联网",
+  external_api: "访问外部 API",
+};
+
+export const SOURCE_KIND_ZH: Record<SourceMeta["kind"], string> = {
+  upload: "上传文件",
+  url: "指定网址",
+  search: "联网搜索",
+  model_knowledge: "模型已有知识（未核对外部来源）",
+};

@@ -1,0 +1,41 @@
+"""全部配置来自环境变量，启动时读取一次。"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def _bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    return default if raw is None else raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+@dataclass
+class Settings:
+    data_dir: Path = field(default_factory=lambda: Path(os.environ.get("DATA_DIR", "./data")).resolve())
+    database_url: str = field(default_factory=lambda: os.environ.get("DATABASE_URL", ""))
+    worker_concurrency: int = field(default_factory=lambda: int(os.environ.get("WORKER_CONCURRENCY", "1")))
+    inline_jobs: bool = field(default_factory=lambda: _bool("INLINE_JOBS", False))
+    max_upload_mb: int = field(default_factory=lambda: int(os.environ.get("MAX_UPLOAD_MB", "25")))
+    max_chunks: int = field(default_factory=lambda: int(os.environ.get("MAX_CHUNKS", "24")))
+    max_units: int = field(default_factory=lambda: int(os.environ.get("MAX_UNITS", "8")))
+    llm_concurrency: int = field(default_factory=lambda: int(os.environ.get("LLM_CONCURRENCY", "4")))
+    judge: bool = field(default_factory=lambda: _bool("LLM_JUDGE", False))
+    min_pass_rate: float = field(default_factory=lambda: float(os.environ.get("MIN_PASS_RATE", "0.8")))
+    rate_limit_per_minute: int = field(default_factory=lambda: int(os.environ.get("RATE_LIMIT_PER_MINUTE", "10")))
+    cors_origins: list[str] = field(default_factory=lambda: [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()])
+
+    def __post_init__(self) -> None:
+        if not self.database_url:
+            self.database_url = f"sqlite:///{self.data_dir / 'cnskill.db'}"
+        for sub in ("uploads", "skills", "cache"):
+            (self.data_dir / sub).mkdir(parents=True, exist_ok=True)
+
+    @property
+    def skills_dir(self) -> Path:
+        return self.data_dir / "skills"
+
+    @property
+    def uploads_dir(self) -> Path:
+        return self.data_dir / "uploads"

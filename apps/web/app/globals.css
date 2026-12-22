@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #eef1ec;
+  --color-sheet: #f7f9f6;
+  --color-ink: #1f2a2e;
+  --color-ink-soft: #4a585c;
+  --color-grid: #c3cec6;
+  --color-grid-faint: #dfe5e0;
+  --color-azure: #2b5d8c;
+  --color-azure-deep: #1f4669;
+  --color-gamboge: #e0b13a;
+  --color-cinnabar: #a8412f;
+  --color-jade: #2f6f52;
+  --font-serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", serif;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.75;
+    background-image:
+      linear-gradient(var(--color-grid-faint) 1px, transparent 1px),
+      linear-gradient(90deg, var(--color-grid-faint) 1px, transparent 1px);
+    background-size: 2rem 2rem;
+    background-position: -1px -1px;
+    background-attachment: fixed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-gamboge);
+    outline-offset: 2px;
+  }
+  a {
+    color: var(--color-azure);
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* 田字格：横竖中线 + 淡米字斜线 */
+.tianzige-cell {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(var(--color-azure), var(--color-azure)) center / 100% 1px no-repeat,
+    linear-gradient(var(--color-azure), var(--color-azure)) center / 1px 100% no-repeat,
+    var(--color-sheet);
+}
+.tianzige-cell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.35;
+  background:
+    linear-gradient(to top right, transparent calc(50% - 0.5px), var(--color-azure) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(to top left, transparent calc(50% - 0.5px), var(--color-azure) 50%, transparent calc(50% + 0.5px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ink-in {
+    animation: ink-in 0.5s ease-out both;
+  }
+  @keyframes ink-in {
+    from { color: transparent; }
+    to { color: var(--color-ink); }
+  }
+}
+
+.prose-skill pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+}

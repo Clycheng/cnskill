@@ -1,45 +1,86 @@
-# cnskill · 中文技能库
+# CNskill · 需求变成中文技能
 
-给 Claude Code 这类 AI 助手用的中文 skill。官网：<https://cnskill.org>
+输入一个中文需求，CNskill 会自动找资料、按仓颉 RIA-TV++ 方法蒸馏，生成一个可以直接给 AI 助手使用的**中文 Skill**，并跑一遍测试告诉你它靠不靠谱。
 
-## 现在有什么
+- 官网与收录库：<https://cnskill.org>
+- 开源许可：MIT（随附的 cangjie-skill 方法文档同为 MIT，见 `packages/generator/cnskill_gen/cangjie/LICENSE`）
 
-| skill | 做什么 | 许可 |
-|---|---|---|
-| [obviously-awesome](skills/obviously-awesome/) | 按 April Dunford 的五步法给产品做定位 | CC BY-NC 4.0 |
+## 它做什么
 
-完整列表和安装命令见官网。
+```
+中文需求 ─▶ 拆解需求（信息不够会追问）
+         ─▶ 获取资料：上传文件 / 指定网址 / 联网搜索，按章节切分并缓存
+         ─▶ 蒸馏：整体理解 → 五路抽取（框架、原则、案例、反例、术语）
+                 → 三重验证（来源、可执行性、任务增益；引文逐字核对原文）
+                 → RIA++ 能力卡（R/I/A1/A2/E/B）
+         ─▶ 组装中文 Skill 包，设计触发与输出测试
+         ─▶ 校验：结构与格式、脚本安全、原文复制上限、测试试跑、可选 LLM 裁判
+         ─▶ 网页浏览、试用、下载（Claude Code 版 / 完整包 / OpenAI tools）、版本管理
+```
 
-## 安装一个 skill
+生成的 Skill 包结构见 [packages/skill-schema/README.md](packages/skill-schema/README.md)。
+
+## 快速开始
+
+### Docker
+
+```bash
+cp .env.example .env    # 填 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL
+docker compose up --build
+```
+
+打开 <http://localhost:3000>。不填模型配置也能启动，此时是演示模式：整条流程能跑通，但生成的内容不可直接使用，页面上会明确标注。
+
+### 本地开发
+
+需要 Python 3.11+ 和 Node 22。
+
+```bash
+make setup
+make dev-api      # 后端 http://localhost:8000
+make dev-web      # 前端 http://localhost:3000（另开一个终端）
+make check        # 全部测试、类型检查、lint、构建
+```
+
+## 配置
+
+全部通过环境变量，见 [.env.example](.env.example)。常用的：
+
+| 变量 | 说明 |
+|---|---|
+| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 任意 OpenAI 兼容服务（云端或本地，如 Ollama、vLLM）。不填就是演示模式 |
+| `SEARCH_PROVIDER` | `none`（默认）、`tavily`（配 `SEARCH_API_KEY`）、`searxng`（配 `SEARCH_BASE_URL`） |
+| `LLM_JUDGE` | 设为 1 时用 LLM 裁判给输出用例打分 |
+| `RATE_LIMIT_PER_MINUTE` | 每个 IP 每分钟的任务、上传、试用次数上限，保护模型额度 |
+
+## 仓库结构
+
+```
+apps/web/              Next.js 15 前端（App Router、TypeScript、Tailwind 4、shadcn 风格组件）
+apps/api/              FastAPI 后端：任务队列、SQLite/PostgreSQL、Skill 存储、试用、导出
+packages/generator/    生成流水线（Python 包 cnskill-gen），每个阶段可替换
+packages/skill-schema/ Skill 包格式的 JSON Schema，生成和校验共用
+skills/                人工收录的 Skill，发布在 cnskill.org
+scripts/ site/         cnskill.org 静态收录站
+docs/ARCHITECTURE.md   架构说明
+```
+
+## 来源与安全
+
+- 资料只来自用户上传的文件、用户给出的网址和搜索服务返回的公开网页，不接入盗版资源站。每个 Skill 都带 `sources.json`（标题、作者、网址或文件名、用到的章节、获取时间、内容哈希）。
+- 引文逐字核对，每段不超过 150 字；生成内容与资料原文连续重合超过 150 字会判为校验失败。
+- 每个 Skill 都声明权限（只读、写文件、执行命令、联网、外部 API）。生成的脚本只做静态检查，拦截明显的破坏性命令，不会被自动执行；试用时工具也不会真的执行。
+- 抓取网址时拒绝内网和保留地址，并限制大小和跳转次数。
+
+## 收录库（skills/）
+
+`skills/` 里是人工收录的 Skill，规范见 [CONTRIBUTING.md](CONTRIBUTING.md)。安装方式：
 
 ```bash
 curl -L -o obviously-awesome.zip https://cnskill.org/dl/obviously-awesome.zip
 unzip -o obviously-awesome.zip -d ~/.claude/skills/
 ```
 
-只想在某个项目里用，把 `~/.claude/skills/` 换成项目里的 `.claude/skills/`。
+## 致谢
 
-## 投稿
-
-见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-
-## 仓库结构
-
-```
-skills/<名称>/SKILL.md      skill 本体（AI 助手读取）
-skills/<名称>/cnskill.yaml  收录信息（官网读取，安装包里不带）
-scripts/check.py            检查所有 skill 是否符合收录规范
-scripts/build_site.py       生成官网到 _site/
-site/                       官网样式和脚本
-```
-
-本地预览官网：
-
-```bash
-python3 -m pip install pyyaml
-python3 scripts/build_site.py && python3 -m http.server -d _site 8000
-```
-
-## 许可
-
-仓库里的脚本和网站代码用 MIT 许可（见 [LICENSE](LICENSE)）。每个 skill 的许可写在它自己的 `cnskill.yaml` 里，以那里为准。
+蒸馏方法来自 [cangjie-skill](https://github.com/kangarooking/cangjie-skill)（MIT）。
