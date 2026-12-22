@@ -24,6 +24,10 @@ class Settings:
     judge: bool = field(default_factory=lambda: _bool("LLM_JUDGE", False))
     min_pass_rate: float = field(default_factory=lambda: float(os.environ.get("MIN_PASS_RATE", "0.8")))
     rate_limit_per_minute: int = field(default_factory=lambda: int(os.environ.get("RATE_LIMIT_PER_MINUTE", "10")))
+    # 每日上限，保护模型账户；0 表示不限
+    daily_jobs_total: int = field(default_factory=lambda: int(os.environ.get("DAILY_JOBS_TOTAL", "0")))
+    daily_jobs_per_ip: int = field(default_factory=lambda: int(os.environ.get("DAILY_JOBS_PER_IP", "0")))
+    daily_tries_total: int = field(default_factory=lambda: int(os.environ.get("DAILY_TRIES_TOTAL", "0")))
     cors_origins: list[str] = field(default_factory=lambda: [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()])
 
     def __post_init__(self) -> None:

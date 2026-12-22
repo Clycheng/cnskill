@@ -1,0 +1,44 @@
+# 生产部署：只监听本机端口，由前面的反向代理提供域名和 HTTPS。后端不对外暴露。
+# 反向代理必须用 `X-Forwarded-For $remote_addr` 覆盖客户端传来的值，否则按 IP 限流会被绕过。
+name: cnskill
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: cnskill-api:local
+    command: ["uvicorn", "cnskill_api.main:get_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - cnskill-data:/data
+    mem_limit: 2g
+    cpus: 4
+    pids_limit: 512
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    restart: unless-stopped
+
+  web:
+    build: apps/web
+    image: cnskill-web:local
+    environment:
+      API_ORIGIN: http://api:8000
+    ports:
+      - "127.0.0.1:${CNSKILL_WEB_PORT:-13900}:3000"
+    depends_on:
+      - api
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 256
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *logging
+    restart: unless-stopped
+
+volumes:
+  cnskill-data:

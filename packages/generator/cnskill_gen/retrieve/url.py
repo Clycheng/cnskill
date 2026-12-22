@@ -6,6 +6,7 @@ import os
 import socket
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
+from urllib.request import getproxies
 
 import httpx
 
@@ -40,21 +41,35 @@ def _is_ip(host: str) -> bool:
         return False
 
 
-def _check_public(url: str) -> None:
+def _check_public(url: str) -> str | None:
+    """检查网址只指向公网，返回已核对的 IP；fake-ip 模式下返回 None。"""
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise FetchError(f"只支持 http/https 网址：{url}")
+    if parsed.port not in (None, 80, 443):
+        raise FetchError(f"只支持 80 和 443 端口的网址：{parsed.hostname}")
     try:
         infos = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
     except socket.gaierror as exc:
         raise FetchError(f"无法解析域名：{parsed.hostname}") from exc
     fake = None if _is_ip(parsed.hostname) else _fake_ip_range()
+    checked = None
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if fake and ip.version == 4 and ip in fake:
             continue
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+        if not ip.is_global or ip.is_multicast or ip.is_reserved:
             raise FetchError(f"不允许访问内网或保留地址：{parsed.hostname}")
+        checked = checked or str(ip)
+    return checked
+
+
+def _pinned(url: str, ip: str | None) -> tuple[str, dict]:
+    """直接连接已核对的 IP，防止域名在检查之后又解析到内网（DNS rebinding）。经代理访问时由代理解析。"""
+    if ip is None or getproxies().get(urlparse(url).scheme):
+        return url, {}
+    parsed = httpx.URL(url)
+    return str(parsed.copy_with(host=ip)), {"headers": {"Host": parsed.netloc.decode()}, "extensions": {"sni_hostname": parsed.host}}
 
 
 def fetch_url(url: str, *, cache: FetchCache | None = None, client: httpx.Client | None = None, allow_private: bool = False, kind: str = "url") -> RawDoc:
@@ -68,9 +83,8 @@ def fetch_url(url: str, *, cache: FetchCache | None = None, client: httpx.Client
     try:
         current = url
         for _ in range(MAX_REDIRECTS + 1):
-            if not allow_private:
-                _check_public(current)
-            with client.stream("GET", current) as resp:
+            target, extra = (current, {}) if allow_private else _pinned(current, _check_public(current))
+            with client.stream("GET", target, **extra) as resp:
                 if resp.is_redirect:
                     current = urljoin(current, resp.headers.get("location", ""))
                     continue

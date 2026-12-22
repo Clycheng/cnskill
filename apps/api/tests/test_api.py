@@ -100,3 +100,17 @@ def test_rate_limit(tmp_path, monkeypatch):
     with TestClient(app) as c:
         codes = [c.post("/api/jobs", json={"requirement": "x"}).status_code for _ in range(3)]
     assert codes[-1] == 429
+
+
+def test_daily_quota_and_no_public_job_list(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    app = create_app(Settings(inline_jobs=True, rate_limit_per_minute=0, daily_jobs_total=1, daily_tries_total=1), llm=MockLLM(), search=NoSearch())
+    with TestClient(app) as c:
+        body = {"requirement": "生成一个本地日志诊断 Skill"}
+        r = c.post("/api/jobs", json=body)
+        assert r.status_code == 201
+        assert c.post("/api/jobs", json=body).status_code == 429
+        assert c.get("/api/jobs").status_code == 405  # 不公开列出所有人的需求
+        slug = c.get(f"/api/jobs/{r.json()['id']}").json()["result"]["slug"]
+        assert c.post(f"/api/skills/{slug}/try", json={"input": "x"}).status_code == 200
+        assert c.post(f"/api/skills/{slug}/try", json={"input": "x"}).status_code == 429

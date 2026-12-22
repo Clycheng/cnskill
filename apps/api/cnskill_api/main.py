@@ -7,13 +7,14 @@ import threading
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from cnskill_gen.cache import sha256
 from cnskill_gen.export import export_claude, export_openai_tools, export_zip
@@ -60,21 +61,21 @@ class TryBody(BaseModel):
 class RateLimiter:
     """按客户端 IP 的滑动窗口限流，保护模型额度。多副本部署时请换成网关限流。"""
 
-    def __init__(self, per_minute: int):
-        self.per_minute = per_minute
+    def __init__(self, limit: int, window: float = 60, message: str = "请求太频繁，请一分钟后再试"):
+        self.limit, self.window, self.message = limit, window, message
         self.hits: dict[str, deque[float]] = defaultdict(deque)
         self.lock = threading.Lock()
 
     def check(self, key: str) -> None:
-        if self.per_minute <= 0:
+        if self.limit <= 0:
             return
         now = time.monotonic()
         with self.lock:
             q = self.hits[key]
-            while q and now - q[0] > 60:
+            while q and now - q[0] > self.window:
                 q.popleft()
-            if len(q) >= self.per_minute:
-                raise HTTPException(429, "请求太频繁，请一分钟后再试")
+            if len(q) >= self.limit:
+                raise HTTPException(429, self.message)
             q.append(now)
             if len(self.hits) > 10000:  # 防止内存无限增长
                 for k in [k for k, v in self.hits.items() if not v][:5000]:
@@ -88,6 +89,9 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
     search = search or build_search()
     worker = Worker(settings, sessions, llm, search)
     limiter = RateLimiter(settings.rate_limit_per_minute)
+    day = 24 * 3600
+    ip_jobs = RateLimiter(settings.daily_jobs_per_ip, day, "你今天的生成次数已用完，请明天再来")
+    all_tries = RateLimiter(settings.daily_tries_total, day, "今天全站的试用次数已用完，请明天再来")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -104,8 +108,19 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
         with sessions() as s:
             yield s
 
+    def client_ip(request: Request) -> str:
+        return request.client.host if request.client else "unknown"
+
     def rate_limit(request: Request) -> None:
-        limiter.check(request.client.host if request.client else "unknown")
+        limiter.check(client_ip(request))
+
+    def job_quota(request: Request, s=Depends(db)) -> None:
+        cap = settings.daily_jobs_total
+        if cap > 0:
+            since = datetime.now(timezone.utc) - timedelta(days=1)
+            if s.scalar(select(func.count()).select_from(Job).where(Job.created_at >= since)) >= cap:
+                raise HTTPException(429, "今天全站的生成次数已用完，请明天再来")
+        ip_jobs.check(client_ip(request))
 
     # ---------- 序列化 ----------
     def job_out(job: Job) -> dict:
@@ -180,7 +195,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
 
     # ---------- 任务 ----------
 
-    @app.post("/api/jobs", status_code=201, dependencies=[Depends(rate_limit)])
+    @app.post("/api/jobs", status_code=201, dependencies=[Depends(rate_limit), Depends(job_quota)])
     def create_job(body: JobCreate, s=Depends(db)) -> dict:
         for uid in body.upload_ids:
             if not s.get(Upload, uid):
@@ -194,11 +209,6 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
         s.refresh(job)
         return job_out(job)
 
-    @app.get("/api/jobs")
-    def list_jobs(limit: int = 20, s=Depends(db)) -> list[dict]:
-        rows = s.scalars(select(Job).order_by(Job.created_at.desc()).limit(min(max(limit, 1), 100)))
-        return [job_out(j) for j in rows]
-
     @app.get("/api/jobs/{job_id}")
     def get_job(job_id: str, s=Depends(db)) -> dict:
         job = s.get(Job, job_id)
@@ -206,7 +216,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
             raise HTTPException(404, "没有这个任务")
         return job_out(job)
 
-    @app.post("/api/jobs/{job_id}/answers")
+    @app.post("/api/jobs/{job_id}/answers", dependencies=[Depends(rate_limit)])
     def answer(job_id: str, body: Answers, s=Depends(db)) -> dict:
         job = s.get(Job, job_id)
         if not job:
@@ -311,6 +321,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
     @app.post("/api/skills/{slug}/try", dependencies=[Depends(rate_limit)])
     def try_skill(slug: str, body: TryBody, s=Depends(db)) -> dict:
         row = get_version(s, slug, body.version)
+        all_tries.check("all")
         pkg = Path(row.path)
         output = llm.complete("try", skill_system_prompt(pkg), body.input, context={"pkg": str(pkg), "input": body.input})
         return {"output": output, "mode": llm.mode, "version": row.version}

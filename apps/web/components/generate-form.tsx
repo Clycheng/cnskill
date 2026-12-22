@@ -101,6 +101,7 @@ export function GenerateForm() {
         </label>
       </fieldset>
       <p className="mt-4 text-sm text-ink-soft">什么资料都不给时，会整理模型已有的知识，并在结果里标明“未核对外部来源”。</p>
+      <p className="mt-2 text-sm text-ink-soft">生成的 Skill 会公开显示在技能库，资料内容会发给大模型处理。请不要上传机密或个人隐私资料。</p>
 
       {error && (
         <p id="form-error" role="alert" className="mt-4 border-l-4 border-cinnabar bg-sheet px-4 py-2">

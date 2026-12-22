@@ -2,7 +2,7 @@ import socket
 
 import pytest
 
-from cnskill_gen.retrieve.url import FetchError, _check_public
+from cnskill_gen.retrieve.url import FetchError, _check_public, _pinned
 
 
 def _resolve(monkeypatch, ip):
@@ -32,3 +32,20 @@ def test_fake_ip_range_cannot_be_widened(monkeypatch):
     _resolve(monkeypatch, "10.0.0.8")
     with pytest.raises(FetchError):
         _check_public("https://example.com/")
+
+
+def test_internal_ports_and_cgnat_are_blocked(monkeypatch):
+    _resolve(monkeypatch, "93.184.216.34")
+    assert _check_public("https://example.com/") == "93.184.216.34"
+    with pytest.raises(FetchError):
+        _check_public("http://example.com:5432/")
+    _resolve(monkeypatch, "100.64.0.1")
+    with pytest.raises(FetchError):
+        _check_public("https://example.com/")
+
+
+def test_connection_is_pinned_to_checked_ip(monkeypatch):
+    monkeypatch.setattr("cnskill_gen.retrieve.url.getproxies", dict)
+    url, extra = _pinned("https://example.com/a?b=1", "93.184.216.34")
+    assert url == "https://93.184.216.34/a?b=1"
+    assert extra["headers"]["Host"] == "example.com" and extra["extensions"]["sni_hostname"] == "example.com"
