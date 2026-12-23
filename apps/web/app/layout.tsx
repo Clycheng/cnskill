@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { AccountMenu } from "@/components/account-menu";
+import { SessionProvider } from "@/components/session";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -23,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="zh-CN">
       <body>
+        <SessionProvider>
         <a href="#main" className="fixed -left-[999px] top-2 z-50 rounded-full bg-blue px-4 py-2 text-white focus:left-4">
           跳到正文
         </a>
@@ -33,7 +36,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
             <nav aria-label="主导航" className="flex items-center gap-0.5 sm:gap-2">
               <Link href="/skills" className={item}>技能库</Link>
-              <a href={REPO} className={cn(item, "max-[359px]:hidden")}>GitHub</a>
+              <a href={REPO} className={cn(item, "max-sm:hidden")}>GitHub</a>
+              <AccountMenu className={item} />
               <Link href="/new" className={cn(buttonVariants({ size: "sm" }), "ml-1")}>生成</Link>
             </nav>
           </div>
@@ -42,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="bg-bg-2 py-8 text-[13px] text-label-2">
           <p className="mx-auto max-w-5xl px-5 sm:px-6">CNskill 是采用 MIT 许可的开源项目，拆书方法来自 cangjie-skill。每个 Skill 都会记录资料来源。</p>
         </footer>
+        </SessionProvider>
       </body>
     </html>
   );

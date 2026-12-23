@@ -7,7 +7,7 @@ import { Notice } from "@/components/ui/notice";
 import { postJson, type Job } from "@/lib/api";
 
 /** 用同样的需求重新生成，结果作为这个 Skill 的新版本。 */
-export function RegenerateButton({ slug, requirement }: { slug: string; requirement: string }) {
+export function RegenerateButton({ id, requirement }: { id: string; requirement: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +16,7 @@ export function RegenerateButton({ slug, requirement }: { slug: string; requirem
     setBusy(true);
     setError(null);
     try {
-      const job = await postJson<Job>("/api/jobs", { requirement: `重新生成：${requirement}`, skill_slug: slug, skip_questions: true });
+      const job = await postJson<Job>("/api/jobs", { requirement: `重新生成：${requirement}`, skill_id: id, skip_questions: true });
       router.push(`/jobs/${job.id}`);
     } catch (e) {
       setError((e as Error).message);

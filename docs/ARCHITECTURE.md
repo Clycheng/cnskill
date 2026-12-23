@@ -34,7 +34,7 @@ cnskill/
 │   └── api/                     # FastAPI
 │       ├── cnskill_api/
 │       │   ├── main.py                  # 路由：/jobs /skills /sources /try /export
-│       │   ├── db.py  models.py         # SQLite（SQLModel），表见下
+│       │   ├── db.py  models.py         # PostgreSQL，表见下
 │       │   ├── worker.py                # 后台任务队列（进程内线程 + 任务表）
 │       │   └── settings.py              # 环境变量配置
 │       ├── tests/
@@ -89,14 +89,26 @@ cnskill/
 
 ## 数据
 
-SQLite 表：`jobs`（需求、状态、追问、进度）、`skills`（slug、中文名）、`skill_versions`（版本号、文件目录、校验报告）、`sources`（标题、作者、URL 或文件、章节、抓取时间、内容哈希）。Skill 文件存放在 `data/skills/<slug>/<version>/`。
+全部存在 PostgreSQL，应用容器不保存文件。表结构由 `apps/api/cnskill_api/migrations` 的迁移脚本创建，启动时自动执行。
+
+- `users`、`login_codes`、`sessions`：邮箱验证码登录，验证码和登录令牌只存哈希。
+- `credit_entries`：次数流水，余额是各行之和；先扣次数再调用模型，失败退回，同一件事只记一次。`redeem_codes`：兑换码，只存哈希。
+- `materials`：上传资料提取出的文字。音视频原文件最多暂存一天。
+- `jobs`、`job_events`：需求、状态、追问和进度。
+- `skills`、`skill_versions`、`version_files`、`blobs`：Skill 归生成它的账号私有，文件按内容哈希只存一份。人工收录的没有所有者，对所有人公开。
+
+生成时在 `WORK_DIR`（容器里是内存盘）建临时目录，结果写进数据库后就清掉。生产环境的反向代理要对 `/api/materials` 关闭请求缓存，并覆盖 `X-Forwarded-For`。
+
+不会自动备份。备份命令：`docker compose -f docker-compose.prod.yml exec -T db pg_dump -U cnskill -Fc cnskill > cnskill.dump`。
+
+旧版（SQLite + 数据目录）的 Skill 用 `python -m cnskill_api.migrate_legacy --data-dir 旧目录 --owner 邮箱 --dry-run` 先试跑，去掉 `--dry-run` 正式迁移。
 
 ## 配置
 
 ```
 LLM_BASE_URL  LLM_API_KEY  LLM_MODEL      # 任意 OpenAI 兼容服务；不填就用 mock
 SEARCH_PROVIDER  SEARCH_API_KEY           # Web 搜索服务，可选
-DATA_DIR                                  # 数据目录
+DATABASE_URL  SECRET_KEY  SMTP_*          # 数据库、登录；完整说明见 .env.example
 ```
 
 ## 来源与版权
@@ -111,7 +123,7 @@ DATA_DIR                                  # 数据目录
 
 ## 部署
 
-`docker compose up` 启动 web（3000）和 api（8000）。cnskill.org 现在是 GitHub Pages 静态站。新版需要服务器（Pages 跑不了后端），部署到哪台机器等第一版跑通后再定。
+`docker compose up` 启动 web（3000）、api（8000）和数据库。cnskill.org 现在是 GitHub Pages 静态站。新版需要服务器（Pages 跑不了后端），部署到哪台机器等第一版跑通后再定。
 
 ## 实现时的调整（2026-12-21）
 

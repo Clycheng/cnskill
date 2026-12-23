@@ -18,7 +18,7 @@ export interface Job {
   plan: { name_zh: string; slug: string; goal: string; permissions: string[] } | null;
   events: JobEvent[];
   error: string | null;
-  result: { slug: string; version: string } | null;
+  result: { skill_id: string; version: string } | null;
   stats: {
     sources: number;
     chunks_total: number;
@@ -32,7 +32,40 @@ export interface Job {
   created_at: string;
 }
 
+export interface Me {
+  id: string;
+  email: string;
+  is_admin: boolean;
+  /** 充值或兑换得到的次数 */
+  credits: { job: number; try: number };
+  /** 今天还剩的免费次数 */
+  free: { job: number; try: number };
+}
+
+export interface Pack {
+  id: string;
+  jobs: number;
+  tries: number;
+  yuan: number;
+}
+
+export interface RedeemCodeInfo {
+  hint: string;
+  jobs: number;
+  tries: number;
+  note: string;
+  created_at: string;
+  expires_at: string | null;
+  used_at: string | null;
+  used_by: string | null;
+}
+
+export type JobSummary = Pick<Job, "id" | "requirement" | "status" | "error" | "created_at">;
+
 export interface SkillSummary {
+  id: string;
+  public: boolean;
+  is_owner: boolean;
   slug: string;
   name_zh: string;
   description_zh: string;
@@ -42,7 +75,7 @@ export interface SkillSummary {
 }
 
 export interface SkillDetail extends SkillSummary {
-  versions: { version: string; passed: boolean; mode: string; created_at: string; job_id: string }[];
+  versions: { version: string; passed: boolean; mode: string; created_at: string; job_id: string | null }[];
 }
 
 export interface TestResult {
@@ -101,6 +134,13 @@ export interface Health {
   model: string;
   search_provider: string;
   judge: boolean;
+  media_uploads: boolean;
+  max_upload_mb: number;
+  max_media_mb: number;
+  free_daily_jobs: number;
+  free_daily_tries: number;
+  max_cost_usd: number;
+  packs: Pack[];
 }
 
 export class ApiError extends Error {
@@ -132,12 +172,18 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(message, res.status);
   }
-  return (await res.json()) as T;
+  return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
 export function postJson<T>(path: string, body: unknown): Promise<T> {
   return api<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
+
+export function del(path: string, body?: unknown): Promise<void> {
+  return api<void>(path, { method: "DELETE", ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
+}
+
+export const JOB_STATUS_ZH: Record<JobStatus, string> = { queued: "正在排队", running: "正在生成", needs_input: "需要你补充信息", succeeded: "已经做好", failed: "生成失败" };
 
 export const PERMISSION_ZH: Record<string, string> = {
   read_only: "只读",

@@ -2,7 +2,7 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    DATA_DIR=/data CNSKILL_SCHEMA_DIR=/app/packages/skill-schema CURATED_DIR=/app/skills
+    CNSKILL_SCHEMA_DIR=/app/packages/skill-schema CURATED_DIR=/app/skills
 
 WORKDIR /app
 COPY packages/skill-schema packages/skill-schema
@@ -10,8 +10,7 @@ COPY packages/generator packages/generator
 COPY apps/api apps/api
 COPY skills skills
 RUN pip install ./packages/generator ./apps/api \
- && useradd --system --uid 10001 cnskill \
- && mkdir -p /data && chown cnskill /data
+ && useradd --system --uid 10001 cnskill
 
 USER cnskill
 EXPOSE 8000

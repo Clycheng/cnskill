@@ -22,8 +22,8 @@ export function Library({ skills }: { skills: SkillSummary[] }) {
       {found.length === 0 && <p className="mt-14 text-label-2">没有找到和“{query}”有关的 Skill，换个词试试。</p>}
       <ul className="mt-8 grid gap-x-10 md:grid-cols-2">
         {found.map((s) => (
-          <li key={s.slug} className="min-w-0 border-b border-line/60">
-            <Link href={`/skills/${s.slug}`} className="group -mx-3 flex items-center gap-4 rounded-2xl px-3 py-4 text-label no-underline transition-colors hover:bg-fill active:bg-fill-2">
+          <li key={s.id} className="min-w-0 border-b border-line/60">
+            <Link href={`/skills/${s.id}`} className="group -mx-3 flex items-center gap-4 rounded-2xl px-3 py-4 text-label no-underline transition-colors hover:bg-fill active:bg-fill-2">
               <SkillIcon slug={s.slug} name={s.name_zh} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[17px] font-semibold">{s.name_zh}</span>

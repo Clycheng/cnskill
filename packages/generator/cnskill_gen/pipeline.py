@@ -38,8 +38,11 @@ class NeedsInput(Exception):
 
 @dataclass
 class Upload:
-    path: Path
+    path: Path | None
     filename: str
+    document: Document | None = None  # 上传时已经提取好文字的，直接用，不再读文件
+    content_hash: str = ""
+    fetched_at: str = ""
 
 
 @dataclass
@@ -136,6 +139,11 @@ def _to_source(raw: RawDoc, sid: str, kind: str) -> Source:
     return Source(id=sid, title=doc.title[:120], author=doc.author, kind=kind, url=raw.url, path=raw.filename if kind == "upload" else None, fetched_at=raw.fetched_at or _now(), content_hash=sha256(raw.data), document=doc)
 
 
+def _parsed(up: Upload) -> Source:
+    doc = up.document
+    return Source(id="S00", title=doc.title[:120], author=doc.author, kind="upload", path=up.filename, fetched_at=up.fetched_at or _now(), content_hash=up.content_hash, document=doc)
+
+
 def gather_sources(job: JobInput, plan: TaskPlan, search: SearchProvider, cfg: PipelineConfig, emit: Emit) -> list[Source]:
     cache = FetchCache(cfg.data_dir / "cache" / "fetch")
     sources: list[Source] = []
@@ -144,7 +152,7 @@ def gather_sources(job: JobInput, plan: TaskPlan, search: SearchProvider, cfg: P
         sid = f"S{len(sources) + 1:02d}"
         try:
             raw = raw_loader()
-            src = _to_source(raw, sid, kind)
+            src = raw.model_copy(update={"id": sid}) if isinstance(raw, Source) else _to_source(raw, sid, kind)
         except (FetchError, ParseError, MediaError, OSError) as exc:
             emit(Event(stage="retrieve", message=f"跳过 {label}：{exc}", progress=0.2, level="warning"))
             return
@@ -159,7 +167,7 @@ def gather_sources(job: JobInput, plan: TaskPlan, search: SearchProvider, cfg: P
     for up in job.uploads:
         if is_media(up.filename):
             emit(Event(stage="retrieve", message=f"正在把 {up.filename} 里的说话内容转成文字", progress=0.12))
-        add(lambda up=up: load_upload(up.path, up.filename), "upload", up.filename)
+        add(lambda up=up: _parsed(up) if up.document else load_upload(up.path, up.filename), "upload", up.filename)
     for url in job.urls:
         add(lambda url=url: fetch_url(url, cache=cache, allow_private=cfg.allow_private_urls), "url", url)
     if job.use_search and not isinstance(search, NoSearch):

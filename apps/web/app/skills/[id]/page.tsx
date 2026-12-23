@@ -7,17 +7,18 @@ import { SkillIcon } from "@/components/skill-icon";
 import { SkillTabs } from "@/components/skill-tabs";
 import { buttonVariants } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { api, ApiError, PERMISSION_ZH, type SkillDetail, type SkillVersionDetail } from "@/lib/api";
+import { ApiError, PERMISSION_ZH, type SkillDetail, type SkillVersionDetail } from "@/lib/api";
+import { serverApi } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string }> };
 
-async function load(slug: string, v?: string) {
+async function load(id: string, v?: string) {
   try {
-    const skill = await api<SkillDetail>(`/api/skills/${encodeURIComponent(slug)}`);
-    const version = await api<SkillVersionDetail>(`/api/skills/${encodeURIComponent(slug)}/versions/${encodeURIComponent(v ?? "latest")}`);
+    const skill = await serverApi<SkillDetail>(`/api/skills/${encodeURIComponent(id)}`);
+    const version = await serverApi<SkillVersionDetail>(`/api/skills/${encodeURIComponent(id)}/versions/${encodeURIComponent(v ?? "latest")}`);
     return { skill, version };
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) notFound();
@@ -26,21 +27,22 @@ async function load(slug: string, v?: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
+  const { id } = await params;
   try {
-    const skill = await api<SkillDetail>(`/api/skills/${encodeURIComponent(slug)}`);
+    const skill = await serverApi<SkillDetail>(`/api/skills/${encodeURIComponent(id)}`);
     return { title: skill.name_zh, description: skill.description_zh };
   } catch {
-    return { title: slug };
+    return { title: "Skill" };
   }
 }
 
 export default async function SkillPage({ params, searchParams }: Props) {
-  const { slug } = await params;
+  const { id } = await params;
   const { v } = await searchParams;
-  const { skill, version } = await load(slug, v);
+  const { skill, version } = await load(id, v);
+  const slug = skill.slug;
   const { manifest, report } = version;
-  const base = `/api/skills/${slug}/versions/${version.version}`;
+  const base = `/api/skills/${id}/versions/${version.version}`;
   const curated = version.mode === "curated";
   const site = process.env.SITE_URL ?? "https://cnskill.org";
   const install = `curl -fL ${site}/dl/${slug}.zip -o /tmp/${slug}.zip && unzip -o /tmp/${slug}.zip -d ~/.claude/skills`;
@@ -68,7 +70,7 @@ export default async function SkillPage({ params, searchParams }: Props) {
             <a href={`${base}/download?format=claude`} className={buttonVariants()}>下载 Skill</a>
             <a href={`${base}/download?format=zip`} className={buttonVariants({ variant: "soft" })}>下载完整包</a>
             {!curated && <a href={`${base}/download?format=openai`} className={buttonVariants({ variant: "soft" })}>下载 OpenAI 格式</a>}
-            {!curated && <RegenerateButton slug={slug} requirement={manifest.name_zh} />}
+            {skill.is_owner && <RegenerateButton id={id} requirement={manifest.name_zh} />}
           </div>
           {version.mode === "mock" && <Notice tone="warn" className="mt-4">这是演示模式生成的示例，内容不能直接使用。</Notice>}
         </div>
@@ -86,10 +88,16 @@ export default async function SkillPage({ params, searchParams }: Props) {
       <section className="mt-8 rounded-[20px] bg-bg-2 p-5" aria-labelledby="install">
         <div className="flex items-center justify-between gap-3">
           <h2 id="install" className="text-[1.15rem]">装到 Claude Code</h2>
-          <CopyButton text={install} label="复制命令" />
+          {skill.public && <CopyButton text={install} label="复制命令" />}
         </div>
-        <p className="mt-1 text-[15px] text-label-2">在终端运行下面的命令，就会安装最新版，装好后重启 Claude Code。也可以下载 Skill，自己解压到 ~/.claude/skills/。</p>
-        <code className="mt-3 block font-mono text-[14px] [overflow-wrap:anywhere]">{install}</code>
+        {skill.public ? (
+          <>
+            <p className="mt-1 text-[15px] text-label-2">在终端运行下面的命令，就会安装最新版，装好后重启 Claude Code。也可以下载 Skill，自己解压到 ~/.claude/skills/。</p>
+            <code className="mt-3 block font-mono text-[14px] [overflow-wrap:anywhere]">{install}</code>
+          </>
+        ) : (
+          <p className="mt-1 text-[15px] text-label-2">这个 Skill 只有你能看到。点上面的“下载 Skill”，解压到 ~/.claude/skills/，再重启 Claude Code。</p>
+        )}
         {!curated && <p className="mt-4 text-[15px] text-label-2">如果你用的是支持 OpenAI Function Calling 的客户端，请下载 OpenAI 格式，把 system_prompt 设为系统提示词，再把 tools 放进请求的 tools 参数。</p>}
       </section>
 
@@ -99,7 +107,7 @@ export default async function SkillPage({ params, searchParams }: Props) {
           {skill.versions.map((ver) => {
             const on = ver.version === version.version;
             return (
-              <Link key={ver.version} href={`/skills/${slug}?v=${ver.version}`} scroll={false} aria-current={on ? "page" : undefined} className={cn("flex h-11 items-center rounded-full px-4 no-underline", on ? "bg-label text-bg" : "bg-fill text-label hover:bg-fill-2")}>
+              <Link key={ver.version} href={`/skills/${id}?v=${ver.version}`} scroll={false} aria-current={on ? "page" : undefined} className={cn("flex h-11 items-center rounded-full px-4 no-underline", on ? "bg-label text-bg" : "bg-fill text-label hover:bg-fill-2")}>
                 {ver.version}{ver.passed ? "" : "（未通过）"}
               </Link>
             );
@@ -107,7 +115,7 @@ export default async function SkillPage({ params, searchParams }: Props) {
         </nav>
       )}
 
-      <SkillTabs key={version.version} slug={slug} version={version} />
+      <SkillTabs key={version.version} id={id} version={version} />
     </div>
   );
 }

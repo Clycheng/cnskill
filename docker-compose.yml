@@ -1,14 +1,33 @@
 # 一条命令启动：cp .env.example .env && docker compose up --build
 services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cnskill
+      POSTGRES_DB: cnskill
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cnskill}
+    volumes:
+      - cnskill-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cnskill -d cnskill"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     env_file: .env
     environment:
-      DATA_DIR: /data
-    volumes:
-      - cnskill-data:/data
+      DATABASE_URL: postgresql+psycopg://cnskill:${POSTGRES_PASSWORD:-cnskill}@db:5432/cnskill
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
     ports:
       - "8000:8000"
     restart: unless-stopped
@@ -24,4 +43,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  cnskill-data:
+  cnskill-pg:

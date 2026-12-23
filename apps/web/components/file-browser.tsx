@@ -19,7 +19,7 @@ function resolve(from: string, href: string) {
   return parts.join("/");
 }
 
-export function FileBrowser({ slug, version }: { slug: string; version: SkillVersionDetail }) {
+export function FileBrowser({ id, version }: { id: string; version: SkillVersionDetail }) {
   const [current, setCurrent] = useState(version.files.includes("SKILL.md") ? "SKILL.md" : (version.files[0] ?? ""));
   const [loaded, setLoaded] = useState<{ file: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,12 +28,12 @@ export function FileBrowser({ slug, version }: { slug: string; version: SkillVer
     if (!current) return;
     const stop = new AbortController();
     setError(null);
-    fetch(`/api/skills/${slug}/versions/${version.version}/files/${current.split("/").map(encodeURIComponent).join("/")}`, { signal: stop.signal })
+    fetch(`/api/skills/${id}/versions/${version.version}/files/${current.split("/").map(encodeURIComponent).join("/")}`, { signal: stop.signal })
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`文件读取失败（${r.status}），请刷新页面再试`))))
       .then((text) => setLoaded({ file: current, text }))
       .catch((e: Error) => e.name !== "AbortError" && setError(e.message));
     return () => stop.abort();
-  }, [slug, version.version, current]);
+  }, [id, version.version, current]);
 
   const ready = loaded?.file === current ? loaded.text : null;
   const front = /^---\n([\s\S]*?)\n---\n/.exec(ready ?? "");

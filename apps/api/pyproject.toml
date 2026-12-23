@@ -11,13 +11,19 @@ license = {text = "MIT"}
 dependencies = [
   "cnskill-gen",
   "fastapi>=0.115",
+  "httpx>=0.27",
   "uvicorn[standard]>=0.30",
   "sqlalchemy>=2.0",
   "python-multipart>=0.0.9",
+  "psycopg[binary]>=3.2",
+  "alembic>=1.13",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx>=0.27"]
+dev = ["pytest>=8", "httpx>=0.27", "pgserver>=0.1.4"]
 
 [tool.setuptools.packages.find]
 include = ["cnskill_api*"]
+
+[tool.setuptools.package-data]
+cnskill_api = ["migrations/*.py", "migrations/*.mako", "migrations/versions/*.py"]

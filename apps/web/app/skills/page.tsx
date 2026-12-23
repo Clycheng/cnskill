@@ -27,7 +27,7 @@ export default async function SkillsPage() {
       ) : (
         <div className="py-24 text-center">
           <h2 className="text-2xl">还没有 Skill</h2>
-          <p className="mt-2 text-label-2">写一句需求，做好的 Skill 会出现在这里。</p>
+          <p className="mt-2 text-label-2">本站收录的公开 Skill 会出现在这里。</p>
           <Link href="/new" className={`${buttonVariants()} mt-6`}>开始生成</Link>
         </div>
       )}

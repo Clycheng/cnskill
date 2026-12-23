@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { LoginForm } from "@/components/login-form";
+import { useSession } from "@/components/session";
 import { Icon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { postJson } from "@/lib/api";
@@ -12,10 +14,11 @@ interface Turn {
   error?: string;
 }
 
-export function TryPanel({ slug, version }: { slug: string; version: string }) {
+export function TryPanel({ id, version }: { id: string; version: string }) {
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
+  const { me, refresh } = useSession();
   const busy = turns.some((t) => t.answer === undefined && t.error === undefined);
 
   async function run(e: React.FormEvent) {
@@ -26,21 +29,23 @@ export function TryPanel({ slug, version }: { slug: string; version: string }) {
     setTurns((all) => [...all, { ask }]);
     let end: Partial<Turn>;
     try {
-      end = { answer: (await postJson<{ output: string }>(`/api/skills/${slug}/try`, { input: ask, version })).output };
+      end = { answer: (await postJson<{ output: string }>(`/api/skills/${id}/try`, { input: ask, version })).output };
     } catch (err) {
       end = { error: (err as Error).message };
       setInput(ask); // 没发成功，内容还给用户
     }
     setTurns((all) => all.map((t, i) => (i === all.length - 1 ? { ...t, ...end } : t)));
+    refresh();
     box.current?.focus();
   }
 
+  if (me === null) return <LoginForm title="登录后试用" />;
   return (
     <div className="mx-auto max-w-2xl">
       {turns.length === 0 && (
         <div className="py-12 text-center">
           <h3 className="text-[1.5rem]">交给它一个任务试试</h3>
-          <p className="mx-auto mt-2 max-w-[30em] text-label-2">每次提问都会单独回答，不会参考前面的对话。Skill 里的工具在这里不会真正运行。</p>
+          <p className="mx-auto mt-2 max-w-[30em] text-label-2">每次提问都会单独回答，不会参考前面的对话。Skill 里的工具在这里不会真正运行。{me && `你还能试用 ${me.free.try + me.credits.try} 次。`}</p>
         </div>
       )}
       <ol className="space-y-6 pb-6" aria-live="polite">

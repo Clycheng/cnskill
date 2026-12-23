@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 const KIND_ZH = { should_trigger: "应该用到它的提问", should_not_trigger: "不该用到它的提问", output: "实际任务" } as const;
 const when = (iso: string) => new Date(iso).toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
 
-export function SkillTabs({ slug, version }: { slug: string; version: SkillVersionDetail }) {
+export function SkillTabs({ id, version }: { id: string; version: SkillVersionDetail }) {
   return (
     <Tabs defaultValue="files" className="mt-12">
       <div className="flex justify-center">
@@ -22,8 +22,8 @@ export function SkillTabs({ slug, version }: { slug: string; version: SkillVersi
           <TabsTrigger value="sources">来源</TabsTrigger>
         </TabsList>
       </div>
-      <TabsContent value="files"><FileBrowser slug={slug} version={version} /></TabsContent>
-      <TabsContent value="try"><TryPanel slug={slug} version={version.version} /></TabsContent>
+      <TabsContent value="files"><FileBrowser id={id} version={version} /></TabsContent>
+      <TabsContent value="try"><TryPanel id={id} version={version.version} /></TabsContent>
       <TabsContent value="report"><Report version={version} /></TabsContent>
       <TabsContent value="sources"><Sources version={version} /></TabsContent>
     </Tabs>

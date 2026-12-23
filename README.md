@@ -37,6 +37,7 @@ docker compose up --build
 
 ```bash
 make setup
+make dev-db       # 本机数据库，把打印出来的 DATABASE_URL 写进 .env
 make dev-api      # 后端 http://localhost:8000
 make dev-web      # 前端 http://localhost:3000（另开一个终端）
 make check        # 全部测试、类型检查、lint、构建
@@ -62,7 +63,7 @@ make check        # 全部测试、类型检查、lint、构建
 
 ```
 apps/web/              Next.js 15 前端（App Router、TypeScript、Tailwind 4、shadcn 风格组件）
-apps/api/              FastAPI 后端：任务队列、SQLite/PostgreSQL、Skill 存储、试用、导出
+apps/api/              FastAPI 后端：登录、次数、任务队列、Skill 存储、试用、导出
 packages/generator/    生成流水线（Python 包 cnskill-gen），每个阶段可替换
 packages/skill-schema/ Skill 包格式的 JSON Schema，生成和校验共用
 skills/                人工收录的 Skill，后端启动时自动同步进技能库

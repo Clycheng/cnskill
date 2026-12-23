@@ -8,7 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
 import { Textarea } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
-import { api, postJson, type Job, type JobEvent } from "@/lib/api";
+import { api, JOB_STATUS_ZH, postJson, type Job, type JobEvent } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 // 流水线的真实先后顺序
@@ -20,8 +20,6 @@ const STAGES = [
   { key: "build", label: "写成 Skill" },
   { key: "validate", label: "运行测试" },
 ];
-
-const STATUS_ZH: Record<Job["status"], string> = { queued: "正在排队", running: "正在生成", needs_input: "需要你补充信息", succeeded: "已经做好", failed: "生成失败" };
 
 export function JobView({ id }: { id: string }) {
   const [job, setJob] = useState<Job | null>(null);
@@ -69,9 +67,9 @@ export function JobView({ id }: { id: string }) {
     <div className="mx-auto max-w-3xl px-5 pb-24 pt-12 sm:pt-16">
       <header className="text-center">
         <Ring value={progress} status={job.status}>
-          {job.status === "succeeded" && job.result ? <SkillIcon slug={job.result.slug} name={name} className="rise size-24 text-[2.8rem]" /> : null}
+          {job.status === "succeeded" && job.result ? <SkillIcon slug={job.plan?.slug ?? job.id} name={name} className="rise size-24 text-[2.8rem]" /> : null}
         </Ring>
-        <p className="mt-6 text-[17px] text-label-2" aria-live="polite">{STATUS_ZH[job.status]}</p>
+        <p className="mt-6 text-[17px] text-label-2" aria-live="polite">{JOB_STATUS_ZH[job.status]}</p>
         <h1 className="mt-1 text-[clamp(1.75rem,4.500vw,2.75rem)] tracking-[-0.015em] [overflow-wrap:anywhere]">{name}</h1>
         {job.plan && job.plan.name_zh !== job.requirement && <p className="mx-auto mt-3 max-w-[36em] text-label-2 [overflow-wrap:anywhere]">{job.requirement}</p>}
         <CopyButton text={job.requirement} label="复制需求" className="mt-1" />
@@ -82,7 +80,7 @@ export function JobView({ id }: { id: string }) {
       {job.status === "failed" && (
         <section className="rise mt-8 rounded-[24px] bg-bg-2 p-6 text-center">
           <Notice className="justify-center text-left">{job.error}</Notice>
-          <p className="mt-3 text-[15px] text-label-2">你可以换一份资料重新提交，或者稍后再试。</p>
+          <p className="mt-3 text-[15px] text-label-2">这次没有扣你的次数。你可以换一份资料重新提交，或者稍后再试。</p>
           <div className="mt-5 flex justify-center gap-2">
             <Link href="/new" className={buttonVariants()}>重新提交</Link>
             <CopyButton text={job.error ?? ""} label="复制原因" className="h-11" />
@@ -209,11 +207,11 @@ function Questions({ job, onDone }: { job: Job; onDone: (j: Job) => void }) {
 
 function Result({ job }: { job: Job }) {
   const s = job.stats;
-  const { slug, version } = job.result!;
+  const { skill_id, version } = job.result!;
   const summary = s && `一共读了 ${s.sources} 份资料，找到 ${s.candidates} 条线索${s.rejected_quotes ? `，去掉了 ${s.rejected_quotes} 条和原文对不上的` : ""}。其中 ${s.verified} 个方法通过核对，写成了 ${s.cards} 张能力卡，并准备了 ${s.tests} 道测试题。`;
   return (
     <section className="rise mt-7 text-center">
-      <Link href={`/skills/${slug}?v=${version}`} className={buttonVariants({ size: "lg" })}>查看 Skill</Link>
+      <Link href={`/skills/${skill_id}?v=${version}`} className={buttonVariants({ size: "lg" })}>查看 Skill</Link>
       {summary && (
         <>
           <p className="mx-auto mt-6 max-w-[36em] text-balance text-label-2">{summary}</p>
