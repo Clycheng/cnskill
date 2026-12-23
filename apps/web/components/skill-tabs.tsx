@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 const KIND_ZH = { should_trigger: "应该用到它的提问", should_not_trigger: "不该用到它的提问", output: "实际任务" } as const;
 const when = (iso: string) => new Date(iso).toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
 
-export function SkillTabs({ id, version }: { id: string; version: SkillVersionDetail }) {
+export function SkillTabs({ id, version, tab = "files" }: { id: string; version: SkillVersionDetail; tab?: "files" | "try" }) {
   return (
-    <Tabs defaultValue="files" className="mt-12">
+    <Tabs defaultValue={tab} className="mt-12">
       <div className="flex justify-center">
         <TabsList aria-label="Skill 内容">
           <TabsTrigger value="files">文件</TabsTrigger>

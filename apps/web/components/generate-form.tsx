@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { LoginForm } from "@/components/login-form";
 import { useSession } from "@/components/session";
 import { Icon } from "@/components/ui/icons";
 import { Textarea } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
 import { api, ApiError, postJson, type Health, type Job } from "@/lib/api";
+import { clearDraft, loginHref, peekDraft, saveDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 
 const EXAMPLES = ["整理会议纪要，列出待办和负责人", "按固定步骤做项目复盘", "根据日志排查程序报错"];
@@ -43,17 +43,36 @@ export function GenerateForm() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
-  const { me, refresh } = useSession();
-  const [askLogin, setAskLogin] = useState(false);
+  const { me, setMe, refresh } = useSession();
   const accept = health?.media_uploads ? `${DOCS},${MEDIA}` : DOCS;
   const canSearch = health ? health.search_provider !== "none" : false;
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const loggedIn = useRef(false); // 刚登录完就继续提交，不等界面刷新
 
   useEffect(() => {
     api<Health>("/api/health").then(setHealth).catch((e: Error) => setError(e.message));
   }, []);
+
+  // 去登录之前存下的内容放回来；刚登录成功就接着提交
+  useEffect(() => {
+    const d = peekDraft();
+    if (!d || me === undefined) return;
+    setRequirement(d.requirement);
+    setUrls(d.urls);
+    setShowUrls(d.urls.trim() !== "");
+    setUseSearch(d.useSearch);
+    setFiles(d.files);
+    if (d.lostFiles > 0) setError("页面刷新过，之前选的文件要重新选一次。");
+    if (!me) return;
+    clearDraft();
+    if (d.ready) send(d);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在登录状态变化时检查一次
+  }, [me]);
+
+  function goLogin() {
+    saveDraft({ requirement, urls, useSearch, files });
+    router.push(loginHref("/new"));
+  }
 
   function add(list: FileList | null) {
     const incoming = Array.from(list ?? []);
@@ -62,20 +81,21 @@ export function GenerateForm() {
     setFiles((prev) => [...prev, ...incoming.filter((f) => !bad.includes(f) && !prev.some((p) => p.name === f.name && p.size === f.size))]);
   }
 
-  async function submit(e?: React.FormEvent) {
-    e?.preventDefault();
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     if (busy) return;
     setError(null);
-    setAskLogin(false);
     if (requirement.trim().length < 2) {
       setError("请先写下你的需求，至少两个字。");
       box.current?.focus();
       return;
     }
-    if (!me && !loggedIn.current) {
-      setAskLogin(true);
-      return;
-    }
+    if (me === null) goLogin();
+    else send({ requirement, urls, useSearch, files });
+  }
+
+  async function send({ requirement, urls, useSearch, files }: { requirement: string; urls: string; useSearch: boolean; files: File[] }) {
+    setBusy("正在准备");
     try {
       const uploadIds: string[] = [];
       for (const [i, file] of files.entries()) {
@@ -90,9 +110,11 @@ export function GenerateForm() {
       router.push(`/jobs/${job.id}`);
     } catch (err) {
       setBusy(null);
-      loggedIn.current = false;
-      if (err instanceof ApiError && err.status === 401) setAskLogin(true);
-      else setError((err as Error).message);
+      if (err instanceof ApiError && err.status === 401) {
+        saveDraft({ requirement, urls, useSearch, files });
+        setMe(null); // 登录过期了
+        router.push(loginHref("/new"));
+      } else setError((err as Error).message);
     }
   }
 
@@ -165,12 +187,6 @@ export function GenerateForm() {
     </form>
 
       {error && <Notice className="mt-4 px-3">{error}</Notice>}
-      {askLogin && (
-        <div className="mt-6">
-          <LoginForm title="登录后继续" onDone={() => { loggedIn.current = true; submit(); }} />
-          <p className="mt-3 text-center text-[14px] text-label-2">你写的需求和选的文件都还在，登录后会自动提交。</p>
-        </div>
-      )}
       {health && health.free_daily_jobs > 0 && <Limit health={health} />}
       {me && (
         <p className="mt-3 px-3 text-[15px] text-label-2">

@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { LoginForm } from "@/components/login-form";
 import { useSession } from "@/components/session";
 import { Icon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { postJson } from "@/lib/api";
+import { loginHref } from "@/lib/draft";
 
 interface Turn {
   ask: string;
@@ -19,12 +20,24 @@ export function TryPanel({ id, version }: { id: string; version: string }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
   const { me, refresh } = useSession();
+  const router = useRouter();
+  const key = `cnskill:try:${id}`; // 去登录之前写的内容，回来放回输入框
+  useEffect(() => {
+    const saved = sessionStorage.getItem(key);
+    if (saved) setInput(saved);
+    if (saved && me) sessionStorage.removeItem(key);
+  }, [key, me]);
   const busy = turns.some((t) => t.answer === undefined && t.error === undefined);
 
   async function run(e: React.FormEvent) {
     e.preventDefault();
     const ask = input.trim();
     if (!ask || busy) return;
+    if (me === null) {
+      sessionStorage.setItem(key, ask);
+      router.push(loginHref(`/skills/${id}?tab=try`));
+      return;
+    }
     setInput("");
     setTurns((all) => [...all, { ask }]);
     let end: Partial<Turn>;
@@ -39,7 +52,6 @@ export function TryPanel({ id, version }: { id: string; version: string }) {
     box.current?.focus();
   }
 
-  if (me === null) return <LoginForm title="登录后试用" />;
   return (
     <div className="mx-auto max-w-2xl">
       {turns.length === 0 && (

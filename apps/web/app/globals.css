@@ -218,3 +218,16 @@ html[data-film="dark"] .bar {
 .doc hr {
   border-color: var(--line);
 }
+
+/* 标志：两页平放是“中”，翻起来是书 */
+.mark path {
+  transform-box: view-box;
+  transform-origin: 24px 24px;
+  transition: transform 0.9s var(--ease-out);
+}
+.mark[data-open="true"] path:nth-child(1) {
+  transform: skewY(14deg);
+}
+.mark[data-open="true"] path:nth-child(2) {
+  transform: skewY(-14deg);
+}

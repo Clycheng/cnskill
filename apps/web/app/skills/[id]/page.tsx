@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string; tab?: string }> };
 
 async function load(id: string, v?: string) {
   try {
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function SkillPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const { v } = await searchParams;
+  const { v, tab } = await searchParams;
   const { skill, version } = await load(id, v);
   const slug = skill.slug;
   const { manifest, report } = version;
@@ -115,7 +115,7 @@ export default async function SkillPage({ params, searchParams }: Props) {
         </nav>
       )}
 
-      <SkillTabs key={version.version} id={id} version={version} />
+      <SkillTabs key={version.version} id={id} version={version} tab={tab === "try" ? "try" : "files"} />
     </div>
   );
 }

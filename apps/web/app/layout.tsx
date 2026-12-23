@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { AccountMenu } from "@/components/account-menu";
+import { Mark } from "@/components/logo";
 import { SessionProvider } from "@/components/session";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <header className="bar sticky top-0 z-40 h-13">
           <div className="mx-auto flex h-full max-w-5xl items-center justify-between px-3 sm:px-4">
-            <Link href="/" className="flex h-11 items-center px-2 text-[18px] font-semibold text-label no-underline">
+            <Link href="/" className="flex h-11 items-center gap-2 px-2 text-[18px] font-semibold tracking-[-0.01em] text-label no-underline">
+              <Mark className="size-7 text-link" />
               CNskill
             </Link>
             <nav aria-label="主导航" className="flex items-center gap-0.5 sm:gap-2">
