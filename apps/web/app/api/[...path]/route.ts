@@ -30,7 +30,7 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
       signal: req.signal,
     } as RequestInit);
   } catch {
-    return Response.json({ detail: "连不上后端服务，请确认 API 已启动" }, { status: 502 });
+    return Response.json({ detail: "暂时连不上服务，请稍后再试" }, { status: 502 });
   }
   const out = new Headers();
   upstream.headers.forEach((value, key) => {

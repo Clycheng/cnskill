@@ -36,7 +36,7 @@
       "properties": {
         "name": {"type": "string"},
         "version": {"type": "string"},
-        "mode": {"enum": ["llm", "mock"], "description": "mock 表示演示模式生成，内容不可直接使用"},
+        "mode": {"enum": ["llm", "mock", "curated"], "description": "mock 表示演示模式生成，内容不可直接使用；curated 表示人工收录"},
         "model": {"type": "string"}
       }
     },
@@ -63,6 +63,8 @@
         "judge_score": {"type": ["number", "null"]}
       }
     },
+    "source_note": {"type": "string", "description": "人工收录 Skill 的来源说明"},
+    "license": {"type": "string", "description": "内容许可证"},
     "created_at": {"type": "string", "description": "ISO 8601 时间"}
   }
 }

@@ -44,3 +44,11 @@ def test_clip_quote_keeps_whole_sentences_and_stays_verbatim():
     long_one = clip_quote("甲乙丙丁" * 60)
     assert len(long_one) <= 140 and long_one.endswith("……")
     assert clip_quote("短引文。") == "短引文。"
+
+
+def test_wrong_chunk_number_is_corrected_but_invented_quotes_are_not():
+    chunks = {i: Chunk(id=i, source_id="S01", section="x", text=text) for i, text in {"S01-c001": "别的内容。", "S01-c002": "每张发票必须能在税务平台查验真伪。"}.items()}
+    moved = Candidate(id="p01", type="principle", title="a", chunk_id="S01-c001", source_quote="每张发票必须能在税务平台查验真伪。")
+    fake = Candidate(id="p02", type="principle", title="b", chunk_id="S01-c001", source_quote="每张发票都要由财务总监亲自签字确认。")
+    kept, rejected = check_sources([moved, fake], chunks)
+    assert [c.chunk_id for c in kept] == ["S01-c002"] and [v.candidate_id for v in rejected] == ["p02"]

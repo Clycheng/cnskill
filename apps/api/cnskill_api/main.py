@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import shutil
 import threading
 import time
 from collections import defaultdict, deque
@@ -16,13 +18,14 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response, Streami
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 
-from cnskill_gen.cache import sha256
 from cnskill_gen.export import export_claude, export_openai_tools, export_zip
 from cnskill_gen.llm import LLM, LLMError, build_llm
 from cnskill_gen.parse import SUPPORTED
+from cnskill_gen.retrieve.media import SUPPORTED_MEDIA, is_media
 from cnskill_gen.retrieve.search import SearchProvider, build_search
-from cnskill_gen.validate.testrun import skill_system_prompt
+from cnskill_gen.validate.testrun import try_run
 
+from .curated import is_curated, sync_curated
 from .db import Job, Skill, SkillVersion, SourceRecord, Upload, make_session_factory
 from .settings import Settings
 from .worker import Worker, version_key
@@ -95,6 +98,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        if settings.curated_dir:
+            sync_curated(Path(settings.curated_dir), settings.skills_dir, sessions)
         worker.start()
         yield
         worker.stop()
@@ -174,21 +179,23 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
     @app.post("/api/uploads", dependencies=[Depends(rate_limit)])
     async def upload(file: UploadFile = File(...), s=Depends(db)) -> dict:
         name = PurePosixPath(file.filename or "").name
-        if not name or PurePosixPath(name).suffix.lower() not in SUPPORTED:
-            raise HTTPException(400, f"只支持这些格式：{'、'.join(SUPPORTED)}")
-        limit_bytes = settings.max_upload_mb * 1024 * 1024
-        data = await file.read(limit_bytes + 1)
-        if len(data) > limit_bytes:
-            raise HTTPException(413, f"文件不能超过 {settings.max_upload_mb}MB")
-        if not data:
+        if not name or PurePosixPath(name).suffix.lower() not in SUPPORTED + SUPPORTED_MEDIA:
+            raise HTTPException(400, f"只支持这些格式：{'、'.join(SUPPORTED + SUPPORTED_MEDIA)}")
+        limit_mb = settings.max_media_mb if is_media(name) else settings.max_upload_mb
+        size = file.size or 0
+        if size > limit_mb * 1024 * 1024:
+            raise HTTPException(413, f"文件不能超过 {limit_mb}MB")
+        if not size:
             raise HTTPException(400, "文件是空的")
-        row = Upload(filename=name, path="", size=len(data), content_hash=sha256(data))
+        row = Upload(filename=name, path="", size=size, content_hash=hashlib.file_digest(file.file, "sha256").hexdigest())
+        file.file.seek(0)
         s.add(row)
         s.flush()
         target = settings.uploads_dir / row.id
         target.mkdir(parents=True, exist_ok=True)
         path = target / ("file" + PurePosixPath(name).suffix.lower())
-        path.write_bytes(data)
+        with path.open("wb") as out:  # 视频可能很大，分块写，不整个放进内存
+            shutil.copyfileobj(file.file, out)
         row.path = str(path)
         s.commit()
         return {"id": row.id, "filename": row.filename, "size": row.size}
@@ -202,6 +209,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
                 raise HTTPException(400, f"上传文件不存在：{uid}")
         if body.skill_slug and not s.get(Skill, body.skill_slug):
             raise HTTPException(404, "要更新的 Skill 不存在")
+        if body.skill_slug and is_curated(s, body.skill_slug):
+            raise HTTPException(403, "这是人工收录的 Skill，不能在网站上重新生成")
         job = Job(requirement=body.requirement.strip(), upload_ids=body.upload_ids, urls=body.urls, use_search=body.use_search, target_slug=body.skill_slug, skip_questions=body.skip_questions)
         s.add(job)
         s.commit()
@@ -312,6 +321,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
         elif format == "claude":
             data, name = export_claude(pkg, slug), f"{slug}-{row.version}-claude-code.zip"
         elif format == "openai":
+            if row.mode == "curated":
+                raise HTTPException(400, "人工收录的 Skill 没有 OpenAI tools 定义，请下载 Claude Code 版")
             body = json.dumps(export_openai_tools(pkg), ensure_ascii=False, indent=2).encode()
             return Response(body, media_type="application/json", headers={"Content-Disposition": f'attachment; filename="{slug}-{row.version}-openai-tools.json"'})
         else:
@@ -323,7 +334,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, search:
         row = get_version(s, slug, body.version)
         all_tries.check("all")
         pkg = Path(row.path)
-        output = llm.complete("try", skill_system_prompt(pkg), body.input, context={"pkg": str(pkg), "input": body.input})
+        output = try_run(pkg, llm, body.input)
         return {"output": output, "mode": llm.mode, "version": row.version}
 
     return app

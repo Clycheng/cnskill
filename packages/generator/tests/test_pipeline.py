@@ -22,6 +22,9 @@ def test_full_pipeline_with_upload(tmp_path, sample_md):
     pkg = result.package_dir
     assert result.report.passed, result.report.errors
     assert result.stats["cards"] >= 1
+    trace = result.stats["trace"]
+    assert len(trace) == result.stats["candidates"]
+    assert {t["group"] for t in trace if t["group"]} == {g["id"] for g in result.stats["groups"]}
     manifest = json.loads((pkg / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["generator"]["mode"] == "mock" and manifest["validation"]["passed"]
     sources = json.loads((pkg / "sources.json").read_text(encoding="utf-8"))

@@ -94,6 +94,16 @@ def test_rejects_bad_input(client):
     assert client.post("/api/jobs", json={"requirement": "做个技能", "upload_ids": ["nope"]}).status_code == 400
 
 
+def test_video_upload_has_its_own_limit(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    app = create_app(Settings(inline_jobs=True, rate_limit_per_minute=0, max_upload_mb=1, max_media_mb=2), llm=MockLLM(), search=NoSearch())
+    with TestClient(app) as c:
+        send = lambda name, mb: c.post("/api/uploads", files={"file": (name, b"x" * int(mb * 1024 * 1024), "application/octet-stream")}).status_code
+        assert [send("课.mp4", 1.5), send("课.mp4", 2.5), send("书.txt", 1.5), send("空.mp4", 0)] == [200, 413, 413, 400]
+    [saved] = (tmp_path / "uploads").rglob("file.mp4")
+    assert saved.stat().st_size == int(1.5 * 1024 * 1024)
+
+
 def test_rate_limit(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     app = create_app(Settings(inline_jobs=True, rate_limit_per_minute=2), llm=MockLLM(), search=NoSearch())
@@ -114,3 +124,39 @@ def test_daily_quota_and_no_public_job_list(tmp_path, monkeypatch):
         slug = c.get(f"/api/jobs/{r.json()['id']}").json()["result"]["slug"]
         assert c.post(f"/api/skills/{slug}/try", json={"input": "x"}).status_code == 200
         assert c.post(f"/api/skills/{slug}/try", json={"input": "x"}).status_code == 429
+
+
+def test_curated_skill_is_synced_and_protected(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    src = tmp_path / "skills" / "demo-skill"
+    (src / "references").mkdir(parents=True)
+    (src / "SKILL.md").write_text("---\nname: demo-skill\ndescription: 演示\n---\n# 演示\n", encoding="utf-8")
+    (src / "references" / "a.md").write_text("内容", encoding="utf-8")
+    (src / "cnskill.yaml").write_text("title: 演示技能\ncategory: 测试\nsummary: 用来测试收录功能的演示技能。\nsource: 自编\nlicense: MIT\nadded: 2026-12-22\n", encoding="utf-8")
+
+    def client():
+        return TestClient(create_app(Settings(inline_jobs=True, rate_limit_per_minute=0, curated_dir=str(tmp_path / "skills")), llm=MockLLM(), search=NoSearch()))
+
+    with client() as c:
+        d = c.get("/api/skills/demo-skill/versions/latest").json()
+        assert d["mode"] == "curated" and d["version"] == "0.1.0" and d["report"]["tests"] == {}
+        assert d["manifest"]["license"] == "MIT" and "cnskill.yaml" not in d["files"]
+        z = zipfile.ZipFile(io.BytesIO(c.get("/api/skills/demo-skill/versions/latest/download?format=claude").content))
+        assert sorted(z.namelist()) == ["demo-skill/SKILL.md", "demo-skill/references/a.md"]
+        assert c.post("/api/jobs", json={"requirement": "覆盖它", "skill_slug": "demo-skill"}).status_code == 403
+        assert c.get("/api/skills/demo-skill/versions/latest/download?format=openai").status_code == 400
+        assert c.post("/api/skills/demo-skill/try", json={"input": "你好"}).status_code == 200
+    with client() as c:  # 内容没变，重启不产生新版本
+        assert len(c.get("/api/skills/demo-skill").json()["versions"]) == 1
+    (src / "references" / "a.md").write_text("新内容", encoding="utf-8")
+    with client() as c:
+        assert c.get("/api/skills/demo-skill").json()["latest_version"] == "0.2.0"
+
+
+def test_too_long_source_tells_the_user_what_to_do(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    app = create_app(Settings(inline_jobs=True, rate_limit_per_minute=0, max_source_chars=20), llm=MockLLM(), search=NoSearch())
+    with TestClient(app) as c:
+        r = c.post("/api/jobs", json={"requirement": "把复盘方法蒸馏成一个项目复盘 Skill", "upload_ids": [upload(c)]})
+        job = c.get(f"/api/jobs/{r.json()['id']}").json()
+    assert job["status"] == "failed" and "请拆成几部分" in job["error"] and "内部错误" not in job["error"]

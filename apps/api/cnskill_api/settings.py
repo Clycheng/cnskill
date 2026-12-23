@@ -14,14 +14,23 @@ def _bool(name: str, default: bool) -> bool:
 @dataclass
 class Settings:
     data_dir: Path = field(default_factory=lambda: Path(os.environ.get("DATA_DIR", "./data")).resolve())
+    # 人工收录的 Skill 目录（仓库的 skills/），留空则不同步
+    curated_dir: str = field(default_factory=lambda: os.environ.get("CURATED_DIR", ""))
     database_url: str = field(default_factory=lambda: os.environ.get("DATABASE_URL", ""))
     worker_concurrency: int = field(default_factory=lambda: int(os.environ.get("WORKER_CONCURRENCY", "1")))
     inline_jobs: bool = field(default_factory=lambda: _bool("INLINE_JOBS", False))
     max_upload_mb: int = field(default_factory=lambda: int(os.environ.get("MAX_UPLOAD_MB", "25")))
+    max_media_mb: int = field(default_factory=lambda: int(os.environ.get("MAX_MEDIA_MB", "300")))
     max_chunks: int = field(default_factory=lambda: int(os.environ.get("MAX_CHUNKS", "24")))
-    max_units: int = field(default_factory=lambda: int(os.environ.get("MAX_UNITS", "8")))
+    max_units: int = field(default_factory=lambda: int(os.environ.get("MAX_UNITS", "12")))
+    engine: str = field(default_factory=lambda: os.environ.get("ENGINE", "classic"))
+    max_cost_usd: float = field(default_factory=lambda: float(os.environ.get("MAX_COST_USD") or 0))
+    sample_chars: int = field(default_factory=lambda: int(os.environ.get("SAMPLE_CHARS") or 0))
+    max_source_chars: int = field(default_factory=lambda: int(os.environ.get("MAX_SOURCE_CHARS", "600000")))
+    max_repairs: int = field(default_factory=lambda: int(os.environ.get("MAX_REPAIRS", "2")))
+    compare: bool = field(default_factory=lambda: _bool("COMPARE_WITH_PLAIN", True))
     llm_concurrency: int = field(default_factory=lambda: int(os.environ.get("LLM_CONCURRENCY", "4")))
-    judge: bool = field(default_factory=lambda: _bool("LLM_JUDGE", False))
+    judge: bool = field(default_factory=lambda: _bool("LLM_JUDGE", True))
     min_pass_rate: float = field(default_factory=lambda: float(os.environ.get("MIN_PASS_RATE", "0.8")))
     rate_limit_per_minute: int = field(default_factory=lambda: int(os.environ.get("RATE_LIMIT_PER_MINUTE", "10")))
     # 每日上限，保护模型账户；0 表示不限

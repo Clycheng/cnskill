@@ -1,37 +1,46 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "CNskill · 需求变成中文技能", template: "%s · CNskill" },
-  description: "输入一个中文需求，自动找资料、蒸馏、生成并验证可以直接给 AI 助手使用的中文 Skill。",
+  title: { default: "CNskill：把书里的方法，教给 AI", template: "%s - CNskill" },
+  description: "给一本书、一段视频，或者写一句需求，生成带测试结果和资料来源的中文 Skill。",
+};
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
 };
 
 const REPO = "https://github.com/Clycheng/cnskill";
+const item = "flex h-11 items-center rounded-full px-3 text-[15px] text-label no-underline transition-colors hover:bg-fill";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN">
-      <body className="min-h-screen">
-        <a href="#main" className="absolute -left-[999px] focus:left-4 focus:top-4 focus:bg-paper focus:px-3 focus:py-1">
+      <body>
+        <a href="#main" className="fixed -left-[999px] top-2 z-50 rounded-full bg-blue px-4 py-2 text-white focus:left-4">
           跳到正文
         </a>
-        <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-5">
-          <Link href="/" className="flex items-center gap-2.5 text-lg font-semibold text-ink no-underline" aria-label="CNskill 首页">
-            <span className="grid h-8 w-8 place-items-center bg-azure font-serif text-xl text-paper">技</span>
-            CNskill
-          </Link>
-          <nav aria-label="主导航" className="flex gap-5 text-ink-soft">
-            <Link href="/" className="text-ink-soft no-underline hover:text-azure hover:underline">生成</Link>
-            <Link href="/skills" className="text-ink-soft no-underline hover:text-azure hover:underline">技能库</Link>
-            <a href={REPO} className="text-ink-soft no-underline hover:text-azure hover:underline">GitHub</a>
-          </nav>
+        <header className="bar sticky top-0 z-40 h-13">
+          <div className="mx-auto flex h-full max-w-5xl items-center justify-between px-3 sm:px-4">
+            <Link href="/" className="flex h-11 items-center px-2 text-[18px] font-semibold text-label no-underline">
+              CNskill
+            </Link>
+            <nav aria-label="主导航" className="flex items-center gap-0.5 sm:gap-2">
+              <Link href="/skills" className={item}>技能库</Link>
+              <a href={REPO} className={cn(item, "max-[359px]:hidden")}>GitHub</a>
+              <Link href="/new" className={cn(buttonVariants({ size: "sm" }), "ml-1")}>生成</Link>
+            </nav>
+          </div>
         </header>
-        <main id="main" className="mx-auto max-w-5xl px-6 pb-16">
-          {children}
-        </main>
-        <footer className="mx-auto max-w-5xl border-t-2 border-ink px-6 py-6 text-sm text-ink-soft">
-          <p>CNskill 是开源项目（MIT）。蒸馏方法基于 cangjie-skill 的 RIA-TV++ 流程。每个 Skill 都记录了资料来源。</p>
+        <main id="main" className="min-h-[calc(100svh-9rem)]">{children}</main>
+        <footer className="bg-bg-2 py-8 text-[13px] text-label-2">
+          <p className="mx-auto max-w-5xl px-5 sm:px-6">CNskill 是采用 MIT 许可的开源项目，拆书方法来自 cangjie-skill。每个 Skill 都会记录资料来源。</p>
         </footer>
       </body>
     </html>

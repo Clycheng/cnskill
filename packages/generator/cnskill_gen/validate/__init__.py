@@ -33,24 +33,34 @@ class Report:
         }
 
 
-def validate_package(pkg: Path, *, llm: LLM | None = None, chunks: list[Chunk] | None = None, judge: bool = False, min_pass_rate: float = 0.8, concurrency: int = 4) -> Report:
-    errors, warnings = [], []
-    e, w = check_structure(pkg)
-    errors += e
-    warnings += w
+def check_static(pkg: Path, chunks: list[Chunk] | None = None) -> tuple[list[str], list[str]]:
+    """不用模型的检查：结构、安全、原文复制。"""
+    errors, warnings = check_structure(pkg)
     e, w = check_safety(pkg)
     errors += e
     warnings += w
     if chunks:
         errors += check_copying(pkg, chunks)
+    return errors, warnings
+
+
+def make_report(errors: list[str], warnings: list[str], tests: dict, min_pass_rate: float = 0.8) -> Report:
+    errors, warnings = list(errors), list(warnings)
+    total, ok = tests.get("total", 0), tests.get("passed", 0)
+    if total and ok / total < min_pass_rate:
+        errors.append(f"测试通过率 {ok}/{total}，低于要求的 {int(min_pass_rate * 100)}%")
+    compare = tests.get("compare")
+    if compare and compare["items"] and compare["better"] <= compare["worse"]:
+        warnings.append(f"和不装 Skill 的回答相比没有优势：更好 {compare['better']} 题，差不多 {compare['same']} 题，更差 {compare['worse']} 题")
+    tests = {k: v for k, v in tests.items() if k != "answers"}
+    return Report(passed=not errors, errors=errors, warnings=warnings, tests=tests, judge_score=tests.get("judge_score"), checked_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+
+
+def validate_package(pkg: Path, *, llm: LLM | None = None, chunks: list[Chunk] | None = None, judge: bool = False, min_pass_rate: float = 0.8, concurrency: int = 4) -> Report:
+    errors, warnings = check_static(pkg, chunks)
     tests: dict = {}
-    score = None
-    if llm is not None and not errors:
-        tests = run_tests(pkg, llm, judge=judge, concurrency=concurrency)
-        total, ok = tests["total"], tests["passed"]
-        if total and ok / total < min_pass_rate:
-            errors.append(f"测试通过率 {ok}/{total}，低于要求的 {int(min_pass_rate * 100)}%")
-        score = tests.get("judge_score")
-    elif llm is None:
+    if llm is None:
         warnings.append("未运行测试用例（没有可用的模型）")
-    return Report(passed=not errors, errors=errors, warnings=warnings, tests=tests, judge_score=score, checked_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    elif not errors:
+        tests = run_tests(pkg, llm, judge=judge, concurrency=concurrency)
+    return make_report(errors, warnings, tests, min_pass_rate)

@@ -1,10 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn("h-11 w-full border-2 border-grid bg-sheet px-3 text-ink placeholder:text-ink-soft/70 focus:border-azure focus:outline-none", className)} {...props} />;
-}
-
 export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn("w-full border-2 border-grid bg-sheet px-3 py-2 text-ink placeholder:text-ink-soft/70 focus:border-azure focus:outline-none", className)} {...props} />;
+  return <textarea className={cn("w-full resize-none rounded-2xl border border-line bg-card px-4 py-3 text-label transition-shadow placeholder:text-label-2 focus:border-blue focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--blue)_22%,transparent)] focus:outline-none", className)} {...props} />;
 }

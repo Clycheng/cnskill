@@ -1,0 +1,31 @@
+{
+  "version": "2.5.0",
+  "files": {
+    "LICENSE": "1126322e2cc8d165adc4c792eeb195717de2bcc7b39be1ce77959d78e87ef685",
+    "SKILL.md": "cd9e3e844cf405773a30b2640a56e07a77d66caf909055a1ebe0808a561d3c45",
+    "extractors/case-extractor.md": "e02d9cdc96884c22f7a5e39db46b69ce0332de61f1027378b2aaa11f74fb909a",
+    "extractors/counter-example-extractor.md": "b926fb35a9c75de4c3a085ba48346ab88cf977f0a3760d2ffd2afc8c6aca0e84",
+    "extractors/framework-extractor.md": "41a27a44bcdbd86071082b4533e4ae0593b6e9619f74736368a88c01698030cc",
+    "extractors/glossary-extractor.md": "00a8d0d36d9e206cd3759aa3f324812cbce8e17d1944e90d984e1c671212d824",
+    "extractors/principle-extractor.md": "1d4144aa5339c7a6ad0c4877080ff3ed424d8cb055149a299770c9303a714511",
+    "methodology/00-overview.md": "849a40ca94fa214da1d0390f8143842d097a7e7fd84a74f500b322d444f3618f",
+    "methodology/01-stage0-adler.md": "90d3f7cdae19808c8766e4e232b08359cabfa626eee7a101050e9cb2f2f3b45f",
+    "methodology/02-stage1-parallel-extract.md": "9a6cefeae96b14b75e976127fe3fde84025617dc553709aee52ccfedfa616777",
+    "methodology/03-stage1.5-triple-verify.md": "3b721654a18f4da3a82d0fc45a20d5400d7ec8f10243ae2b516cbd2b89918059",
+    "methodology/03b-stage1.6-promotion-gate.md": "82059cb2b298f340384f6b355064ff5e2abe9b7811d670ea7b638cb4d368c099",
+    "methodology/04-stage2-ria-plus.md": "6f43835518e0e138d3f1caea3fc89582cd5c5ebc0e0c5124522f8889317f3be1",
+    "methodology/05-stage3-zettelkasten.md": "0edf07e2940a0cfadd753a38e92451d9aaa71599c1e0440da13e13046e549a0d",
+    "methodology/06-stage4-pressure-test.md": "ace40a831b5f02b3ca6bdbef3f97428d5b929708ea8b29d6809f165beba4fab0",
+    "methodology/07-stage5-deliver.md": "22411940543a71ad3ff10964a8a7ad9fbcf3910320c1b0a46102f50523adbf07",
+    "schemas/capability-bundle.schema.json": "defb7807916bb9b7a6caad9686570d1e1352b25495abf1dd97513d2949990181",
+    "schemas/capability.schema.json": "16f56d937c9f7917e07fabaf09b819d90bf1eb589136818493a0662c27878104",
+    "schemas/eval-suite.schema.json": "4ca697b9a0a46f4ac7255589db1077cc36b84bed587a15a7c840acd0d04233a0",
+    "schemas/output-decision.schema.json": "78a399819b0b80ef07f3fb27ad25b10a795d2b29e8b4095087aea18bbfeec207",
+    "scripts/cangjie_common.py": "f320eaa1e72361cc521de0c36e646273467c3762d0e4e01fbbf867f124053e2e",
+    "scripts/compile_pack.py": "0531458bc1baae00d32d4f409738def25afaf51c38a57dec49511d87de8987b9",
+    "scripts/compile_single.py": "1f5d8279f6582dadf20d53d0eb19274c3b43869ee2729bb36f3adcd8f2a13ca2",
+    "scripts/run_output_evals.py": "99631ce29a1994b2ab292ebf503d70bc1eeaeb4ede06034444fb4d130537a75d",
+    "scripts/select_output_strategy.py": "422702d52fa935d76b827eee564ae798aa1f3a0fde6031f160f1fd6b66e71d74",
+    "scripts/validate_skill_pack.py": "7e93c1b0866dcc005a7634ba1b50833eb8ff57c69840618b40fd0e3f2c2c1d65"
+  }
+}

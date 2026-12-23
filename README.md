@@ -9,7 +9,7 @@
 
 ```
 中文需求 ─▶ 拆解需求（信息不够会追问）
-         ─▶ 获取资料：上传文件 / 指定网址 / 联网搜索，按章节切分并缓存
+         ─▶ 获取资料：上传文件或视频音频 / 指定网址 / 没给资料就自动找书，按章节切分并缓存
          ─▶ 蒸馏：整体理解 → 五路抽取（框架、原则、案例、反例、术语）
                  → 三重验证（来源、可执行性、任务增益；引文逐字核对原文）
                  → RIA++ 能力卡（R/I/A1/A2/E/B）
@@ -49,7 +49,12 @@ make check        # 全部测试、类型检查、lint、构建
 | 变量 | 说明 |
 |---|---|
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 任意 OpenAI 兼容服务（云端或本地，如 Ollama、vLLM）。不填就是演示模式 |
-| `SEARCH_PROVIDER` | `none`（默认）、`tavily`（配 `SEARCH_API_KEY`）、`searxng`（配 `SEARCH_BASE_URL`） |
+| `MAX_COST_USD` | 单个任务最多花多少美元，到了就停。用付费模型跑 `strict` 时必填。读资料前会先估价，最低估价都超过上限就不开始 |
+| `LLM_PRICE_INPUT` / `LLM_PRICE_CACHED` / `LLM_PRICE_OUTPUT` | 每百万 token 的美元价格。程序只认得几个 OpenAI、DeepSeek 官方模型的价格，其他要自己填 |
+| `LLM_FAST_MODEL` | 可选。选择题这类简单判断改用更便宜的模型 |
+| `SAMPLE_CHARS` | 只读这么多字试跑 `strict`，结果不能当成品 |
+| `ENGINE` | `classic`（默认，现有蒸馏方法）、`strict`（试用：从读书到测试、打包全部按仓颉流程逐关检查，更慢） |
+| `SEARCH_PROVIDER` | `model`（默认，用大模型服务自带的联网搜索）、`none`、`tavily`（配 `SEARCH_API_KEY`）、`searxng`（配 `SEARCH_BASE_URL`） |
 | `LLM_JUDGE` | 设为 1 时用 LLM 裁判给输出用例打分 |
 | `RATE_LIMIT_PER_MINUTE` | 每个 IP 每分钟的任务、上传、试用次数上限，保护模型额度 |
 
@@ -60,8 +65,8 @@ apps/web/              Next.js 15 前端（App Router、TypeScript、Tailwind 4�
 apps/api/              FastAPI 后端：任务队列、SQLite/PostgreSQL、Skill 存储、试用、导出
 packages/generator/    生成流水线（Python 包 cnskill-gen），每个阶段可替换
 packages/skill-schema/ Skill 包格式的 JSON Schema，生成和校验共用
-skills/                人工收录的 Skill，发布在 cnskill.org
-scripts/ site/         cnskill.org 静态收录站
+skills/                人工收录的 Skill，后端启动时自动同步进技能库
+scripts/ site/         只展示收录库的静态站（可选，不需要后端）
 docs/ARCHITECTURE.md   架构说明
 ```
 

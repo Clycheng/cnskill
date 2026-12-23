@@ -44,6 +44,28 @@ def _terms(text: str) -> Counter:
     return Counter(bigrams + words)
 
 
+def with_neighbors(picked: list[Chunk], chunks: list[Chunk]) -> list[Chunk]:
+    """补上每块前后相邻的同来源块，避免断章取义；结果按原顺序、不重复。"""
+    index = {c.id: i for i, c in enumerate(chunks)}
+    keep: set[int] = set()
+    for c in picked:
+        i = index[c.id]
+        keep.update(j for j in (i - 1, i, i + 1) if 0 <= j < len(chunks) and chunks[j].source_id == c.source_id)
+    return [chunks[i] for i in sorted(keep)]
+
+
+def search_chunks(chunks: list[Chunk], query: str, limit: int) -> list[Chunk]:
+    """只按相关度取前几块，不保证每个来源都有；没有任何重合就返回空。"""
+    q = _terms(query)
+    scored = []
+    for i, c in enumerate(chunks):
+        t = _terms(c.text)
+        overlap = sum(min(v, t[k]) for k, v in q.items())
+        if overlap:
+            scored.append((overlap / (1 + len(c.text) / 2000), -i))
+    return [chunks[-i] for _, i in sorted(scored, reverse=True)[:limit]]
+
+
 def select_chunks(chunks: list[Chunk], query: str, limit: int) -> list[Chunk]:
     """按与需求的词项重合度挑前 limit 块；保证每个来源至少有一块，结果按原顺序排列。"""
     if len(chunks) <= limit:

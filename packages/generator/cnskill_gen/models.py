@@ -55,12 +55,13 @@ class Source(BaseModel):
     id: str  # S01
     title: str
     author: str | None = None
-    kind: Literal["upload", "url", "search", "model_knowledge"]
+    kind: Literal["upload", "url", "search", "book", "model_knowledge"]
     url: str | None = None
     path: str | None = None
     fetched_at: str
     content_hash: str
     document: Document | None = Field(default=None, exclude=True)
+    rights: str | None = None  # 自动找来的资料：凭什么可以用
     used_sections: list[str] = Field(default_factory=list)
 
     def metadata(self) -> dict:
@@ -73,6 +74,7 @@ class Source(BaseModel):
             "path": self.path,
             "sections": self.used_sections,
             "fetched_at": self.fetched_at,
+            **({"rights": self.rights} if self.rights else {}),
             "content_hash": self.content_hash,
         }
 
@@ -107,18 +109,28 @@ class Candidate(BaseModel):
     summary: str = ""
     steps: list[str] = Field(default_factory=list)
     conditions: str = ""
+    members: list[str] = Field(default_factory=list, description="合并进来的其他候选 id，写卡片时一起作为依据")
 
 
 class Verdict(BaseModel):
     """阶段 1.5：三重验证结论。"""
 
     candidate_id: str
-    decision: Literal["verified", "reference", "rejected"]
+    decision: Literal["verified", "reference", "needs_review", "rejected"]
     v1_source: bool
     v2_executable: bool
     v3_gain: bool
     reason: str
     merged_into: str | None = None
+
+
+class TaskCoverage(BaseModel):
+    """关键任务的去向：查漏用，也写进报告。"""
+
+    task: str
+    candidate_ids: list[str] = Field(default_factory=list)
+    status: Literal["covered", "reference", "gap"] = "gap"
+    reread: bool = False
 
 
 class CardStep(BaseModel):
@@ -134,6 +146,7 @@ class Card(BaseModel):
     title: str
     r_quote: str
     r_source: str  # 例如 "S01 · 第 2 章"
+    r_more: list[str] = Field(default_factory=list, description="同一方法的其他出处")
     interpretation: str
     a1_cases: list[str] = Field(default_factory=list)
     a2_triggers: list[str] = Field(default_factory=list)
@@ -167,6 +180,7 @@ class TestCase(BaseModel):
     must_include: list[str] = Field(default_factory=list)
     must_not_include: list[str] = Field(default_factory=list)
     rubric: str = ""
+    holdout: bool = False  # 保留题：返工时看不到，只用于最后验收
 
 
 class SkillSpec(BaseModel):

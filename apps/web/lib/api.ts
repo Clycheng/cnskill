@@ -58,7 +58,7 @@ export interface SourceMeta {
   id: string;
   title: string;
   author?: string | null;
-  kind: "upload" | "url" | "search" | "model_knowledge";
+  kind: "upload" | "url" | "search" | "book" | "model_knowledge";
   url?: string | null;
   path?: string | null;
   sections?: string[];
@@ -68,7 +68,7 @@ export interface SourceMeta {
 export interface SkillVersionDetail {
   slug: string;
   version: string;
-  mode: "llm" | "mock";
+  mode: "llm" | "mock" | "curated";
   passed: boolean;
   report: {
     passed: boolean;
@@ -87,6 +87,8 @@ export interface SkillVersionDetail {
     permissions: string[];
     capabilities?: { slug: string; title: string }[];
     generator: { mode: string; model?: string };
+    source_note?: string;
+    license?: string;
   };
   sources: SourceMeta[];
   files: string[];
@@ -117,7 +119,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(`${base()}${path}`, { cache: "no-store", ...init });
   } catch {
-    throw new ApiError("连不上后端服务，请确认 API 已启动", 0);
+    throw new ApiError("暂时连不上服务，请稍后再试", 0);
   }
   if (!res.ok) {
     let message = `请求失败（${res.status}）`;
@@ -149,5 +151,6 @@ export const SOURCE_KIND_ZH: Record<SourceMeta["kind"], string> = {
   upload: "上传文件",
   url: "指定网址",
   search: "联网搜索",
-  model_knowledge: "模型已有知识（未核对外部来源）",
+  book: "自动找到的公开资料",
+  model_knowledge: "模型自己的知识（没有核对外部来源）",
 };

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { postJson, type Job } from "@/lib/api";
 
 /** 用同样的需求重新生成，结果作为这个 Skill 的新版本。 */
@@ -25,10 +26,8 @@ export function RegenerateButton({ slug, requirement }: { slug: string; requirem
 
   return (
     <>
-      <Button variant="ghost" onClick={run} disabled={busy}>
-        {busy ? "正在创建任务" : "重新生成新版本"}
-      </Button>
-      {error && <span role="alert" className="text-sm text-cinnabar">{error}</span>}
+      <Button variant="soft" onClick={run} disabled={busy}>{busy ? "正在创建任务" : "重新生成"}</Button>
+      {error && <Notice className="basis-full">{error}</Notice>}
     </>
   );
 }

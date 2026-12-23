@@ -28,7 +28,8 @@
           "trigger": {"type": "boolean"},
           "must_include": {"type": "array", "items": {"type": "string"}},
           "must_not_include": {"type": "array", "items": {"type": "string"}},
-          "rubric": {"type": "string", "description": "给 LLM 裁判的中文评分要点"}
+          "rubric": {"type": "string", "description": "给 LLM 裁判的中文评分要点"},
+          "holdout": {"type": "boolean", "description": "保留题：修改 Skill 时没有看过，只用于最后验收"}
         }
       }
     }

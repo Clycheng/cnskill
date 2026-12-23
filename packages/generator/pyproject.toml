@@ -9,6 +9,7 @@ description = "CNskill 生成流水线：需求 → 知识源 → 中文 Skill"
 requires-python = ">=3.11"
 license = {text = "MIT"}
 dependencies = [
+  "imageio-ffmpeg>=0.6",
   "pydantic>=2.7",
   "httpx>=0.27",
   "pypdf>=4.2",
@@ -23,4 +24,4 @@ dev = ["pytest>=8"]
 include = ["cnskill_gen*"]
 
 [tool.setuptools.package-data]
-cnskill_gen = ["cangjie/LICENSE", "cangjie/*.md", "cangjie/*/*.md"]
+cnskill_gen = ["cangjie/LICENSE", "cangjie/VERSION.json", "cangjie/*.md", "cangjie/*/*.md", "cangjie/schemas/*.json", "cangjie/scripts/*.py", "engine/rules.yaml"]

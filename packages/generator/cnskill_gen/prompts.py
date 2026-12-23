@@ -65,9 +65,49 @@ def overview_prompt() -> str:
 {{
   "thesis": "这些资料共同回答的核心问题和答案，一两句话",
   "skeleton": ["主要论点或步骤，按逻辑顺序，3–8 条"],
-  "key_tasks": ["读者用这些资料最想完成的具体任务，3–10 条"],
+  "key_tasks": ["读者用这些资料能完成的具体任务，3–10 条。每条写清要做出什么；只列资料里真有做法的"],
   "limits": ["资料的局限、适用前提、可能的偏见，2–5 条"]
 }}"""
+
+
+def overview_merge_prompt() -> str:
+    return f"""一批长资料已经分段读完，每段都有一份理解。请合并成对全部资料的整体理解。
+
+{AUTOMATION}
+
+- 骨架按整体逻辑重排，不是把各段依次抄下来。
+- 任务清单合并同义项，保留与用户需求最相关的 6–12 条；只在某一段出现过一次的重要任务也要保留。
+- 各段说法冲突时写进 limits。
+
+输出 JSON：
+{{"thesis": "一两句话", "skeleton": ["3–8 条"], "key_tasks": ["6–12 条"], "limits": ["2–6 条"]}}"""
+
+
+def coverage_prompt() -> str:
+    return f"""你负责查漏。逐项检查：每个关键任务，候选做法里有没有真正能用来完成它的条目？只是沾边不算。
+
+{AUTOMATION}
+
+没有对应条目的任务，给出 search_terms：回原文查找时该用的词。原文可能是英文，中英文说法都要给，用原文作者可能使用的具体词语。
+
+输出 JSON：
+{{"tasks": [{{"index": 1, "candidate_ids": ["f01"], "search_terms": []}}]}}
+每个任务都要有一行。"""
+
+
+def group_prompt() -> str:
+    return f"""下面的候选都已通过验证，但很多在讲同一件事。请合并成最终的方法清单。
+
+{AUTOMATION}
+
+- 讲同一个方法、只是措辞或侧重点不同的，合成一组：id 填说得最完整的一条，其余放进 members。
+- 输入、步骤或产出明显不同的，不要硬合成一组。
+- 最多 {{max_units}} 组，按对用户需求的用处从大到小排。宁可少而准，不为凑数保留口号式的内容。
+- 每个有对应候选的关键任务，尽量至少有一组能完成它。
+
+输出 JSON：
+{{"groups": [{{"id": "f01", "title": "方法名，动词开头或名词短语，≤16 字", "members": ["p03"], "tasks": [1, 2]}}]}}
+tasks 填这组方法能完成的关键任务编号。"""
 
 
 def extractor_prompt(kind: str) -> str:
@@ -99,20 +139,19 @@ def verify_prompt() -> str:
 {AUTOMATION}
 
 V1（来源充分性）的“引文是否逐字存在”已由程序检查过，送来的候选都通过了这一项；你需要判断引文和上下文是否足以支持这个方法。
-同时做去重：意思重复的候选，保留更完整的一条，其余标记 merged_into。
-最终 verified 的数量不超过 {{max_units}} 条，优先保留对用户需求最有用的。
+每条单独判断，不要因为和别的候选重复就降级，去重由下一步完成；也不要考虑数量。
+缺少关键条件、来源互相冲突的，标 needs_review 并写明缺什么。
 
 输出 JSON：
 {{
   "verdicts": [
     {{
       "candidate_id": "f01",
-      "decision": "verified | reference | rejected",
+      "decision": "verified | reference | needs_review | rejected",
       "v1_source": true,
       "v2_executable": true,
       "v3_gain": true,
-      "reason": "一句话说明理由",
-      "merged_into": null
+      "reason": "一句话说明理由"
     }}
   ]
 }}"""
@@ -123,7 +162,7 @@ def card_prompt() -> str:
 
 {AUTOMATION}
 
-为给定的一个已验证方法写 RIA++ 能力卡。A1 优先用资料里的真实案例（标明来源编号）；资料没有案例时，写一个明确标注“合成演练”的示例。
+为给定的一个已验证方法写 RIA++ 能力卡。所有出处里的条件、步骤和判断标准都要合并进来，具体到照着就能做；不要写“保持客观”这类没有动作的步骤。A1 优先用资料里的真实案例（标明来源编号）；资料没有案例时，写一个明确标注“合成演练”的示例。
 R 段的 quote 必须原样使用给定的引文。
 
 输出 JSON：
@@ -178,7 +217,7 @@ def tests_prompt() -> str:
 为这个 Skill 设计测试：
 - should_trigger 4 条：用户会怎么说，表述要多样，不要照抄 description。
 - should_not_trigger 3 条：和这个 Skill 相邻、容易误触发但不该触发的请求。
-- output 3 条：真实任务输入（自带足够的材料），并给出校验规则。must_include 里的每一项是答案里必须出现的词，可以用“|”写同义词，例如“竞争替代方案|替代方案”；只放真正关键、措辞稳定的短词（2–4 字，如“重复”“不一致”），不要放整句或带修饰的长词。
+- output 5 条：真实任务输入（自带足够的材料），彼此的场景要明显不同，其中 1 条故意缺少关键信息，看它会不会先问而不是硬编。每条给出校验规则。must_include 里的每一项是答案里必须出现的词，可以用“|”写同义词，例如“竞争替代方案|替代方案”；只放真正关键、措辞稳定的短词（2–4 字，如“重复”“不一致”），不要放整句或带修饰的长词。
 
 输出 JSON：
 {{
@@ -197,6 +236,14 @@ def trigger_prompt() -> str:
 输出 JSON：{{"choice": "skill 名称或 none", "reason": "一句话"}}"""
 
 
+def pick_prompt() -> str:
+    return f"""按 Skill 说明里的路由规则，为用户任务选出回答前必须读的参考文件，最多 3 个，只能从可读文件里选。
+
+{AUTOMATION}
+
+输出 JSON：{{"files": ["references/..."]}}"""
+
+
 def points_prompt() -> str:
     return f"""你负责核对一段回答有没有表达出指定的要点。措辞可以不同，但意思必须明确说到；含糊、相反或只是沾边都算没有。
 每个判定为已表达的要点，必须从回答里逐字照抄一小段作为证据（4–80 字），程序会核对这段文字是否真的出现在回答里。
@@ -213,3 +260,33 @@ def judge_prompt() -> str:
 {AUTOMATION}
 
 输出 JSON：{{"score": 1, "reason": "一句话"}}"""
+
+
+def repair_prompt() -> str:
+    return f"""这个 Skill 有测试没通过。找出 Skill 本身哪里写得不清楚或缺了什么，只改需要改的部分。
+
+{AUTOMATION}
+
+- 改的是通用规则，不是给某道题写答案：不得把测试里的公司名、数据或原话写进 Skill。
+- 该触发没触发、不该触发却触发：改 description_zh、triggers、not_for。
+- 回答漏了要点：改对应能力卡的步骤、完成标准，或整体工作流。
+- 不得编造资料里没有的方法；不得为了通过而删掉边界。
+
+输出 JSON（没改的字段不要输出）：
+{{
+  "analysis": "一两句话说明原因和改法",
+  "spec": {{"description_zh": "", "triggers": [], "not_for": [], "principles": [], "steps": [{{"title": "", "detail": "", "check": ""}}], "prompt_system": "", "prompt_workflow": ""}},
+  "cards": [{{"slug": "要改的卡", "a2_triggers": [], "a2_not_for": [], "e_inputs": [], "e_steps": [{{"title": "", "detail": "", "check": ""}}], "e_done_when": "", "boundaries": []}}]
+}}
+列表字段一旦输出就要给完整的新列表。"""
+
+
+def compare_prompt() -> str:
+    return f"""两位助手回答了同一个任务。请判断哪一个对用户更有用。
+
+{AUTOMATION}
+
+看：有没有真正完成任务、判断是否有依据、缺信息时有没有说明而不是编造、用户能不能直接照着做。
+篇幅长、术语多、格式整齐都不加分。差不多就选 tie。
+
+输出 JSON：{{"winner": "A | B | tie", "reason": "一句话"}}"""

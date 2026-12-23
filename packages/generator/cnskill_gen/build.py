@@ -35,7 +35,7 @@ def render_card(card: Card) -> str:
 
 > {card.r_quote}
 
-来源：{card.r_source}
+来源：{card.r_source}{("；同一方法还见于：" + "、".join(card.r_more)) if card.r_more else ""}
 
 ## I · 解释
 
@@ -193,6 +193,8 @@ def build_package(out_dir: Path, *, plan: TaskPlan, spec: SkillSpec, cards: list
             rule["must_not_include"] = t.must_not_include
         if t.rubric:
             rule["rubric"] = t.rubric
+        if t.holdout:
+            rule["holdout"] = True
         expected[t.id] = rule
     write_json("tests/expected.json", expected)
     write("examples/input.md", spec.example_input or "（无示例）")

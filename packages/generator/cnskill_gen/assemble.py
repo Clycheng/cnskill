@@ -80,8 +80,12 @@ def assemble(llm: LLM, plan: TaskPlan, ov: Overview, cards: list[Card]) -> Skill
     )
 
 
-def make_tests(llm: LLM, plan: TaskPlan, spec: SkillSpec) -> list[TestCase]:
-    user = f"Skill 名称：{spec.name_zh}\n描述：{spec.description_zh}\n工作流：{[s.title for s in spec.steps]}\n不适用：{spec.not_for}"
+HOLDOUT = 2  # 最后几道输出题留作验收，返工时看不到
+
+
+def make_tests(llm: LLM, plan: TaskPlan, spec: SkillSpec, cards: list[Card] | None = None) -> list[TestCase]:
+    abilities = "\n".join(f"- {c.title}：{'；'.join(c.a2_triggers[:2])}；完成标准：{c.e_done_when}" for c in cards or [])
+    user = f"Skill 名称：{spec.name_zh}\n描述：{spec.description_zh}\n工作流：{[s.title for s in spec.steps]}\n不适用：{spec.not_for}\n能力（输出题要尽量覆盖不同能力）：\n{abilities}"
     data = ask_json(llm, "tests", tests_prompt(), user, context={"plan": plan.model_dump(), "spec": spec.model_dump()})
     cases: list[TestCase] = []
     for i, item in enumerate((data.get("cases") if isinstance(data, dict) else data) or [], 1):
@@ -96,4 +100,7 @@ def make_tests(llm: LLM, plan: TaskPlan, spec: SkillSpec) -> list[TestCase]:
     kinds = {c.kind for c in cases}
     if not {"should_trigger", "output"} <= kinds:
         raise LLMError("测试设计缺少触发用例或输出用例")
+    outputs = [c for c in cases if c.kind == "output"]
+    for c in outputs[len(outputs) - HOLDOUT :] if len(outputs) > HOLDOUT else []:
+        c.holdout = True
     return cases

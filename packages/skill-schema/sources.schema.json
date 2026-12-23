@@ -11,11 +11,12 @@
       "id": {"type": "string", "pattern": "^S\\d{2,3}$"},
       "title": {"type": "string", "minLength": 1},
       "author": {"type": ["string", "null"]},
-      "kind": {"enum": ["upload", "url", "search", "model_knowledge"]},
+      "kind": {"enum": ["upload", "url", "search", "book", "model_knowledge"]},
       "url": {"type": ["string", "null"]},
       "path": {"type": ["string", "null"], "description": "上传文件的原文件名"},
       "sections": {"type": "array", "items": {"type": "string"}, "description": "实际用到的章节"},
       "fetched_at": {"type": "string"},
+      "rights": {"type": "string", "description": "自动找来的资料凭什么可以用"},
       "content_hash": {"type": "string"}
     }
   }

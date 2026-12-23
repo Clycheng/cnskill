@@ -119,15 +119,21 @@ class MockLLM:
                     out.append({"title": sents[0][:14], "chunk_id": c["id"], "source_quote": sents[0], "summary": f"资料提出的做法：{sents[0][:30]}", "steps": [sents[0]], "conditions": ""})
         return {"candidates": out}
 
+    # 查漏：演示模式把候选平均算给每项任务
+    def _coverage(self, ctx):
+        ids = [c["id"] for c in ctx["candidates"]]
+        return {"tasks": [{"index": i, "candidate_ids": ids, "search_terms": _sentences(t)[:1] or [t]} for i, t in enumerate(ctx["tasks"], 1)]}
+
     # 阶段 1.5
     def _verify(self, ctx):
         verdicts = []
-        n = 0
         for c in ctx.get("candidates", []):
-            ok = bool(c.get("steps") or c.get("summary")) and n < ctx.get("max_units", 8)
-            n += ok
-            verdicts.append({"candidate_id": c["id"], "decision": "verified" if ok else "reference", "v1_source": True, "v2_executable": ok, "v3_gain": ok, "reason": "演示模式：有步骤或可执行说明即通过", "merged_into": None})
+            ok = bool(c.get("steps") or c.get("summary"))
+            verdicts.append({"candidate_id": c["id"], "decision": "verified" if ok else "reference", "v1_source": True, "v2_executable": ok, "v3_gain": ok, "reason": "演示模式：有步骤或可执行说明即通过"})
         return {"verdicts": verdicts}
+
+    def _group(self, ctx):
+        return {"groups": [{"id": c["id"], "title": c["title"], "members": [], "tasks": [1]} for c in ctx["candidates"][: ctx["max_units"]]]}
 
     # 阶段 2
     def _card(self, ctx):
@@ -186,7 +192,7 @@ class MockLLM:
             {"kind": "should_not_trigger", "name": "旅行规划", "input": "帮我规划一次三天的旅行"},
             {"kind": "should_not_trigger", "name": "翻译", "input": "把这段话翻译成英文"},
         ]
-        for i in range(1, 4):
+        for i in range(1, 6):
             cases.append({"kind": "output", "name": f"完整任务 {i}", "input": f"请完成一次{name}，材料：示例材料 {i}。", "must_include": [first, last], "must_not_include": [], "rubric": "按工作流程逐步完成，结论有依据"})
         return {"cases": cases}
 
@@ -199,16 +205,28 @@ class MockLLM:
         return {"choice": ctx["skill"] if len(overlap) >= 2 else "none", "reason": f"与描述重合 {len(overlap)} 个词"}
 
     def _run(self, ctx):
-        pkg = Path(ctx["pkg"])
-        steps = re.findall(r"^## 第 \d+ 步：(.+)$", (pkg / "steps.md").read_text(encoding="utf-8"), re.M)
+        steps_file = Path(ctx["pkg"]) / "steps.md"
+        steps = re.findall(r"^## 第 \d+ 步：(.+)$", steps_file.read_text(encoding="utf-8") if steps_file.is_file() else "", re.M)
         lines = ["【演示模式回答，未调用真实模型】"] + [f"{i}. {s}：已根据输入完成这一步（演示）。" for i, s in enumerate(steps, 1)]
         return "\n".join(lines)
 
     _test_output = _run
     _try = _run
 
+    def _pick(self, ctx):
+        return {"files": ctx.get("files", [])[:1]}
+
     def _points(self, ctx):
         return {"points": []}
 
     def _judge(self, ctx):
         return {"score": 4, "reason": "演示模式固定评分"}
+
+    def _plain(self, ctx):
+        return "【演示模式回答，未调用真实模型】"
+
+    def _compare(self, ctx):
+        return {"winner": "tie", "reason": "演示模式不做真实比较"}
+
+    def _repair(self, ctx):
+        return {"analysis": "演示模式不做真实返工", "spec": {}, "cards": []}

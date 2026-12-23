@@ -8,9 +8,10 @@ from .docx import parse_docx
 from .epub import parse_epub
 from .html import parse_html
 from .pdf import parse_pdf
+from .subtitle import parse_subtitle
 from .text import parse_markdown, parse_text
 
-SUPPORTED = (".pdf", ".epub", ".docx", ".html", ".htm", ".md", ".markdown", ".txt")
+SUPPORTED = (".pdf", ".epub", ".docx", ".html", ".htm", ".md", ".markdown", ".txt", ".srt", ".vtt")
 
 
 class ParseError(ValueError):
@@ -30,6 +31,8 @@ def detect_kind(filename: str | None, content_type: str | None, data: bytes) -> 
         return "html"
     if ext in (".md", ".markdown") or ctype == "text/markdown":
         return "markdown"
+    if ext in (".srt", ".vtt") or ctype in ("text/vtt", "application/x-subrip"):
+        return "subtitle"
     if ext == ".txt" or ctype.startswith("text/"):
         head = data[:2048].lower()
         return "html" if b"<html" in head or b"<!doctype html" in head else "text"
@@ -58,6 +61,8 @@ def parse_bytes(data: bytes, *, filename: str | None = None, content_type: str |
         doc = parse_html(decode_text(data), title)
     elif kind == "markdown":
         doc = parse_markdown(decode_text(data), title)
+    elif kind == "subtitle":
+        doc = parse_subtitle(decode_text(data), title)
     else:
         doc = parse_text(decode_text(data), title)
     doc.sections = [s for s in doc.sections if s.text.strip()]

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import io
+import logging
 
 from pypdf import PdfReader
 
 from ..models import Document, Section
 
+logging.getLogger("pypdf").setLevel(logging.CRITICAL)  # 字体警告逐字刷屏，对取文字没有影响
 PAGES_PER_SECTION = 5
 
 

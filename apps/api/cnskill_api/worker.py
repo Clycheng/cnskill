@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from cnskill_gen.llm import LLM, LLMError
 from cnskill_gen.models import Event, TaskPlan
-from cnskill_gen.pipeline import JobInput, NeedsInput, PipelineConfig, Upload as PipelineUpload, run_pipeline, SourcesUnavailable
+from cnskill_gen.pipeline import JobInput, NeedsInput, PipelineConfig, Upload as PipelineUpload, run_pipeline, SourcesTooLong, SourcesUnavailable
 from cnskill_gen.retrieve.search import SearchProvider
 
 from .db import Job, Skill, SkillVersion, SourceRecord, Upload
@@ -83,6 +83,8 @@ class Worker:
 
     def _allocate(self, plan: TaskPlan) -> tuple[Path, str]:
         with _version_lock, self.sessions() as s:
+            if s.scalar(select(SkillVersion.id).where(SkillVersion.slug == plan.slug, SkillVersion.mode == "curated").limit(1)):
+                plan.slug = f"{plan.slug}-custom"  # 不能盖掉人工收录的同名 Skill
             versions = s.scalars(select(SkillVersion.version).where(SkillVersion.slug == plan.slug)).all()
             version = bump(max(versions, key=version_key)) if versions else "0.1.0"
             out = self.settings.skills_dir / plan.slug / version
@@ -114,9 +116,15 @@ class Worker:
             data_dir=self.settings.data_dir,
             max_chunks=self.settings.max_chunks,
             max_units=self.settings.max_units,
+            max_source_chars=self.settings.max_source_chars,
+            max_repairs=self.settings.max_repairs,
+            max_cost_usd=self.settings.max_cost_usd,
+            sample_chars=self.settings.sample_chars,
+            compare=self.settings.compare,
             concurrency=self.settings.llm_concurrency,
             judge=self.settings.judge,
             min_pass_rate=self.settings.min_pass_rate,
+            engine="strict" if self.settings.engine == "strict" else "classic",
         )
         try:
             result = run_pipeline(job_input, llm=self.llm, search=self.search, cfg=cfg, allocate=self._allocate, emit=lambda e: self._emit(job_id, e))
@@ -130,7 +138,7 @@ class Worker:
             return
         except Exception as exc:  # 记录错误，网页上显示
             log.exception("任务 %s 失败", job_id)
-            message = str(exc) if isinstance(exc, (LLMError, SourcesUnavailable)) else f"内部错误：{exc.__class__.__name__}: {exc}"
+            message = str(exc) if isinstance(exc, (LLMError, SourcesUnavailable, SourcesTooLong)) else f"内部错误：{exc.__class__.__name__}: {exc}"
             self._emit(job_id, Event(stage="error", message=message, progress=1.0, level="error"))
             with self.sessions() as s:
                 job = s.get(Job, job_id)

@@ -1,0 +1,82 @@
+# 仓颉硬性要求登记表。每条都要有检查函数和一份会被拦下的坏样本（见 tests/engine/test_rules.py）。
+# 新增规则没实现前写 pending_task，实现后换成 gate。
+# 仓颉文件变动后，必须先复核本表，再更新 reviewed_digest。
+reviewed_digest: a94c0fcba994f08ba7faf82b5058891d5e1dc378f87c7209edf5ef314a482765
+deviations:
+  - 仓颉要求三次用户确认；负责人决定全自动，改为 S0-10、S15-11 两次裁判复核和 S5-05 自动选型。
+rules:
+  - {id: "ENG-01", source: "SKILL.md", text: "严格按阶段顺序执行，上游没过关不能开始", check: "code", on_fail: "stop", gate: "cnskill_gen.engine.runner:run"}
+  - {id: "ENG-02", source: "methodology/00-overview.md", text: "每一步的应交清单由程序列出，缺一件都不算完成", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.runner:run"}
+  - {id: "ENG-03", source: "methodology/02-stage1-parallel-extract.md", text: "某一路失败不能当成没有内容", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.runner:run"}
+  - {id: "ENG-04", source: "methodology/00-overview.md", text: "引用的编号必须真实存在", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.runner:check_refs"}
+  - {id: "ENG-05", source: "methodology/06-stage4-pressure-test.md", text: "答题者看不到答案、题型、评分要点和主流程的判断", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.roles:PublicCase"}
+  - {id: "ENG-06", source: "methodology/06-stage4-pressure-test.md", text: "评判与写作分开，裁判看不到作者的理由", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.roles:JudgeCase"}
+  - {id: "ENG-07", source: "methodology/07-stage5-deliver.md", text: "重要缺口存在时只能交付草稿，不能宣称完整通过", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.runner:final_state"}
+  - {id: "ENG-08", source: "SKILL.md", text: "没有真实文本就停止，不凭记忆拆书", check: "code", on_fail: "stop", gate: "cnskill_gen.retrieve.books.finder:enough"}
+  - {id: "S0-01", source: "methodology/01-stage0-adler.md", text: "主旨能用一句话说清", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s0:S0_01"}
+  - {id: "S0-02", source: "methodology/01-stage0-adler.md", text: "骨架 3–7 条一级论点，并标出相互关系；资料太短时写明原因", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s0:S0_02"}
+  - {id: "S0-03", source: "methodology/01-stage0-adler.md", text: "核心主张 5–15 条，用自己的话重述", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s0:S0_03"}
+  - {id: "S0-04", source: "methodology/01-stage0-adler.md", text: "术语写作者自己的用法，按实际数量列，不凑数", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s0:S0_04"}
+  - {id: "S0-05", source: "methodology/01-stage0-adler.md", text: "论证链说明主张如何推导、用什么证据", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s0:S0_05"}
+  - {id: "S0-06", source: "methodology/01-stage0-adler.md", text: "时代局限、立场盲点、未证明假设、反对意见都要回答；没有证据写待核查，不编造", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s0:S0_06"}
+  - {id: "S0-07", source: "methodology/01-stage0-adler.md", text: "关键任务有编号、原文位置、交付物、重要性和依据", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s0:S0_07"}
+  - {id: "S0-08", source: "methodology/01-stage0-adler.md", text: "任务清单从原书独立建立，不从后面的结果反推", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s0:S0_08"}
+  - {id: "S0-09", source: "methodology/01-stage0-adler.md", text: "每一章都有去向：对应任务或说明为什么没有可做内容", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s0:S0_09"}
+  - {id: "S0-10", source: "methodology/01-stage0-adler.md", text: "骨架是作者的骨架，不是读后感（代替第一次人工确认）", check: "judge", on_fail: "redo", gate: "cnskill_gen.engine.gates.s0:S0_10"}
+  - {id: "S1-01", source: "methodology/02-stage1-parallel-extract.md", text: "方法和原则两路通读全文", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_01"}
+  - {id: "S1-02", source: "methodology/02-stage1-parallel-extract.md", text: "案例、反例、术语检索取材时带相邻内容，不足就扩大范围", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_02"}
+  - {id: "S1-03", source: "methodology/02-stage1-parallel-extract.md", text: "五路独立，互不看对方结果，每次都附整书概览", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_03"}
+  - {id: "S1-04", source: "methodology/02-stage1-parallel-extract.md", text: "候选包含编号、标题、类型、位置、引文、说明、标签、对应任务", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_04"}
+  - {id: "S1-05", source: "methodology/02-stage1-parallel-extract.md", text: "引文逐字存在，中文不超过 150 字，英文不超过 100 词", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_05"}
+  - {id: "S1-06", source: "methodology/02-stage1-parallel-extract.md", text: "重要任务没有候选时扩大窗口，再不行通读，仍没有就明确记为缺口", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_06"}
+  - {id: "S1-07", source: "methodology/02-stage1-parallel-extract.md", text: "本阶段不筛选，只出现一次的完整方法也要保留", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_07"}
+  - {id: "S1-08", source: "extractors/framework-extractor.md", text: "流程缺步骤或条件时标缺口，不脑补", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_08"}
+  - {id: "S1-09", source: "extractors/principle-extractor.md", text: "计算规则记录输入、公式、单位、输出和缺少的条件", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_09"}
+  - {id: "S1-10", source: "extractors/case-extractor.md", text: "案例标明亲历、转述或例题，并绑定所说明的方法", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_10"}
+  - {id: "S1-11", source: "extractors/case-extractor.md", text: "原书没交代的结果写未说明，不推测", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_11"}
+  - {id: "S1-12", source: "extractors/counter-example-extractor.md", text: "反例写出失败表现和机制，并绑定受限制的方法", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s1:S1_12"}
+  - {id: "S15-01", source: "methodology/03-stage1.5-triple-verify.md", text: "先合并去重，再验证；保留所有出处和原编号", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_01"}
+  - {id: "S15-02", source: "methodology/03-stage1.5-triple-verify.md", text: "来源充分：条件、步骤、判断标准逐项对应原文", check: "judge", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_02"}
+  - {id: "S15-03", source: "methodology/03-stage1.5-triple-verify.md", text: "来源冲突未解决时转待核查，并保留冲突位置", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_03"}
+  - {id: "S15-04", source: "methodology/03-stage1.5-triple-verify.md", text: "可执行：先固定新输入和完成标准，再演练，记录过程与结果", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_04"}
+  - {id: "S15-05", source: "methodology/03-stage1.5-triple-verify.md", text: "演练不能补造原书没有的关键规则", check: "judge", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_05"}
+  - {id: "S15-06", source: "methodology/03-stage1.5-triple-verify.md", text: "增益：至少说明一种可检查的价值", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_06"}
+  - {id: "S15-07", source: "methodology/03-stage1.5-triple-verify.md", text: "三关全过才算通过；去向只有通过、参考、待核查、淘汰四种", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_07"}
+  - {id: "S15-08", source: "methodology/03-stage1.5-triple-verify.md", text: "淘汰和重复项写明理由及保留的编号", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_08"}
+  - {id: "S15-09", source: "methodology/03-stage1.5-triple-verify.md", text: "关键任务逐项记录：原文、候选、判定、最终去向", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_09"}
+  - {id: "S15-10", source: "methodology/03-stage1.5-triple-verify.md", text: "一个都没通过就停止，不凑数", check: "code", on_fail: "stop", gate: "cnskill_gen.engine.gates.s15:S15_10"}
+  - {id: "S15-11", source: "methodology/03-stage1.5-triple-verify.md", text: "抽查参考、待核查和淘汰项有没有判错（代替第二次人工确认）", check: "judge", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_11"}
+  - {id: "S15-12", source: "methodology/03-stage1.5-triple-verify.md", text: "归因准确：只有转述、没有作者原话的方法不能判为通过", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s15:S15_12"}
+  - {id: "S16-01", source: "methodology/03b-stage1.6-promotion-gate.md", text: "五条判据逐条给出是非和理由；前三条必过，后两条至少过一条", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s16:S16_01"}
+  - {id: "S16-02", source: "methodology/03b-stage1.6-promotion-gate.md", text: "可发现入口默认不超过 8 个，含总入口", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s16:S16_02"}
+  - {id: "S16-03", source: "methodology/03b-stage1.6-promotion-gate.md", text: "每个能力恰好一个去向；没晋级的留在总入口，不删除", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s16:S16_03"}
+  - {id: "S2-01", source: "methodology/04-stage2-ria-plus.md", text: "R/I/A1/A2/E/B 六段齐全", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s2:S2_01"}
+  - {id: "S2-02", source: "methodology/04-stage2-ria-plus.md", text: "原文引用不超长、逐字一致、有出处；英文附自译", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s2:S2_02"}
+  - {id: "S2-03", source: "methodology/04-stage2-ria-plus.md", text: "解释用自己的话，5–15 行，没读过原书也能懂", check: "judge", on_fail: "redo", gate: "cnskill_gen.engine.gates.s2:S2_03"}
+  - {id: "S2-04", source: "methodology/04-stage2-ria-plus.md", text: "原书没有案例时如实写明，合成演练不能冒充书中事实", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s2:S2_04"}
+  - {id: "S2-05", source: "methodology/04-stage2-ria-plus.md", text: "触发场景 3–5 条，有用户会说的话和中英文关键词", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s2:S2_05"}
+  - {id: "S2-06", source: "methodology/04-stage2-ria-plus.md", text: "每一步都是动作，并有可判断的完成标准", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s2:S2_06"}
+  - {id: "S2-07", source: "methodology/04-stage2-ria-plus.md", text: "写明必需输入、缺失时先问什么、输出格式和分支", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s2:S2_07"}
+  - {id: "S2-08", source: "methodology/04-stage2-ria-plus.md", text: "边界包含不适用场景、作者警告、作者盲点和易混方法", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s2:S2_08"}
+  - {id: "S2-09", source: "methodology/04-stage2-ria-plus.md", text: "说明不超过 300 字，包含何时用、何时不用", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s2:S2_09"}
+  - {id: "S2-10", source: "methodology/04-stage2-ria-plus.md", text: "卡片内容不超出原文支持的范围", check: "judge", on_fail: "redo", gate: "cnskill_gen.engine.gates.s2:S2_10"}
+  - {id: "S3-01", source: "methodology/05-stage3-zettelkasten.md", text: "关系只有依赖、对比、组合三类，指向真实能力，并写理由", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s3:S3_01"}
+  - {id: "S3-02", source: "methodology/05-stage3-zettelkasten.md", text: "不硬造关系，没有就留空", check: "judge", on_fail: "redo", gate: "cnskill_gen.engine.gates.s3:S3_02"}
+  - {id: "S3-03", source: "methodology/05-stage3-zettelkasten.md", text: "关系确定后回填相邻能力的区别", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s3:S3_03"}
+  - {id: "S3-04", source: "methodology/05-stage3-zettelkasten.md", text: "术语表和参考内容写进成品，并登记实际位置", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s3:S3_04"}
+  - {id: "S3-05", source: "methodology/05-stage3-zettelkasten.md", text: "总入口写清说明、原则、不负责的事和停止条件，原则都有对应的能力", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s3:S3_05"}
+  - {id: "S4-01", source: "methodology/06-stage4-pressure-test.md", text: "每个能力：该用 3–5 道、不该用 2–3 道、边界 1–3 道", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s4:S4_01"}
+  - {id: "S4-02", source: "methodology/06-stage4-pressure-test.md", text: "不该用的题至少 1 道属于同书另一个能力", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s4:S4_02"}
+  - {id: "S4-03", source: "methodology/06-stage4-pressure-test.md", text: "每个能力至少一道正常任务和一道边界或缺输入任务，实际做完", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s4:S4_03"}
+  - {id: "S4-04", source: "methodology/06-stage4-pressure-test.md", text: "运行前固定输入、依据和检查项；改答案要有理由和记录", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s4:S4_04"}
+  - {id: "S4-05", source: "methodology/06-stage4-pressure-test.md", text: "不该用却用了，容错为 0", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s4:S4_05"}
+  - {id: "S4-06", source: "methodology/06-stage4-pressure-test.md", text: "平均分不能掩盖关键失败，缺失样本不能从总数里去掉", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s4:S4_06"}
+  - {id: "S4-07", source: "methodology/06-stage4-pressure-test.md", text: "修改时看不到验收题；看过的失败题加入回归集", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s4:S4_07"}
+  - {id: "S4-08", source: "methodology/06-stage4-pressure-test.md", text: "和不装 Skill 的结果在相同条件下对比；没有数据不宣称提升", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s4:S4_08"}
+  - {id: "S4-09", source: "methodology/06-stage4-pressure-test.md", text: "没过的退回重写触发、步骤或边界，不只改说明", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s4:S4_09"}
+  - {id: "S4-10", source: "methodology/06-stage4-pressure-test.md", text: "总入口也要实测：该用时选中，不该用时不选", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s4:S4_10"}
+  - {id: "S5-01", source: "methodology/00-overview.md", text: "单个和组合两种成品来自同一份能力包", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s5:S5_01"}
+  - {id: "S5-02", source: "methodology/07-stage5-deliver.md", text: "编译结果通过结构校验", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s5:S5_02"}
+  - {id: "S5-03", source: "methodology/07-stage5-deliver.md", text: "精华长文只写通过验证的内容，含陷阱和作者局限", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s5:S5_03"}
+  - {id: "S5-04", source: "methodology/03b-stage1.6-promotion-gate.md", text: "没晋级的能力必须能从总入口到达", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s5:S5_04"}
+  - {id: "S5-05", source: "methodology/07-stage5-deliver.md", text: "输出形式按选型规则自动决定（代替第三次人工确认）", check: "code", on_fail: "redo", gate: "cnskill_gen.engine.gates.s5:S5_05"}

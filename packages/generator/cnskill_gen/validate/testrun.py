@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 from ..llm import LLM, LLMError, ask_json
-from ..prompts import judge_prompt, points_prompt, trigger_prompt
+from ..prompts import compare_prompt, judge_prompt, pick_prompt, points_prompt, trigger_prompt
 
 # 触发测试时和本 Skill 放在一起的干扰项
 DISTRACTORS = {
@@ -37,8 +37,29 @@ def skill_system_prompt(pkg: Path) -> str:
     return f"{prompt}\n\n# Skill 说明\n{body}\n\n# 执行计划\n{steps}\n\n用中文回答，按工作流程逐步完成，最后给出明确的结论或交付物。"
 
 
+def _with_cards(pkg: Path, llm: LLM, body: str, user_input: str) -> str:
+    """像真实使用时一样，先按说明里的路由挑出要读的能力卡，再把内容附上。"""
+    files = sorted(p.relative_to(pkg).as_posix() for p in (pkg / "references").rglob("*.md"))
+    if not files:
+        return body
+    data = ask_json(llm, "pick", pick_prompt(), f"Skill 说明：\n{body}\n\n可读文件：\n" + "\n".join(files) + f"\n\n用户任务：{user_input}", context={"files": files})
+    wanted = data.get("files") if isinstance(data, dict) else None
+    picked = [f for f in (wanted if isinstance(wanted, list) else []) if f in files][:3]  # 只读清单里的文件
+    refs = "\n\n".join(f"# 参考文件 {f}\n{(pkg / f).read_text(encoding='utf-8')}" for f in picked)
+    return f"{body}\n\n{refs}\n\n参考文件已附在上面。" if refs else body
+
+
 def run_skill(pkg: Path, llm: LLM, user_input: str, task: str = "run") -> str:
-    return llm.complete(task, skill_system_prompt(pkg), user_input, context={"pkg": str(pkg), "input": user_input})
+    return llm.complete(task, _with_cards(pkg, llm, skill_system_prompt(pkg), user_input), user_input, context={"pkg": str(pkg), "input": user_input})
+
+
+def try_run(pkg: Path, llm: LLM, user_input: str) -> str:
+    """网页试用。生成的 Skill 用自带的提示词；人工收录的没有 prompt.md，直接用 SKILL.md 正文。"""
+    if (pkg / "prompt.md").is_file():
+        return run_skill(pkg, llm, user_input, task="try")
+    body = re.sub(r"^---\n.*?\n---\n", "", (pkg / "SKILL.md").read_text(encoding="utf-8"), flags=re.S)
+    system = _with_cards(pkg, llm, body, user_input) + "\n\n用中文回答，按说明完成任务，最后给出明确的结论或交付物。"
+    return llm.complete("try", system, user_input, context={"pkg": str(pkg), "input": user_input})
 
 
 def _includes(answer: str, item: str) -> bool:
@@ -62,17 +83,23 @@ def _expressed(llm: LLM, answer: str, missing: list[str]) -> dict[str, str]:
     return found
 
 
-def run_tests(pkg: Path, llm: LLM, *, judge: bool = False, concurrency: int = 4) -> dict:
+def run_tests(pkg: Path, llm: LLM, *, judge: bool = False, concurrency: int = 4, holdout: bool | None = None) -> dict:
+    """holdout：None 跑全部；False 只跑返工时可见的题；True 只跑保留题。answers 是完整回答，不写进报告。"""
     fm = _frontmatter(pkg)
     name = fm.get("name", "skill")
     catalog = {name: fm.get("description", ""), **DISTRACTORS}
     catalog_text = "\n".join(f"- {k}：{v}" for k, v in catalog.items())
     cases = json.loads((pkg / "tests" / "cases.json").read_text(encoding="utf-8"))
     expected = json.loads((pkg / "tests" / "expected.json").read_text(encoding="utf-8"))
+    if holdout is not None:
+        cases = [c for c in cases if bool(expected.get(c["id"], {}).get("holdout")) == holdout]
+    answers: dict[str, str] = {}
 
     def run_case(case: dict) -> dict:
         rule = expected.get(case["id"], {})
         result = {"id": case["id"], "name": case["name"], "kind": case["kind"], "passed": False, "detail": ""}
+        if rule.get("holdout"):
+            result["holdout"] = True
         try:
             if case["kind"] in ("should_trigger", "should_not_trigger"):
                 data = ask_json(llm, "trigger", trigger_prompt(), f"可用 Skill：\n{catalog_text}\n\n用户说：{case['input']}", context={"skill": name, "catalog": catalog, "input": case["input"]})
@@ -81,7 +108,7 @@ def run_tests(pkg: Path, llm: LLM, *, judge: bool = False, concurrency: int = 4)
                 result["passed"] = chose == want
                 result["detail"] = f"路由选择：{data.get('choice')}（{data.get('reason', '')}）"
             else:
-                answer = run_skill(pkg, llm, case["input"], task="test:output")
+                answer = answers[case["id"]] = run_skill(pkg, llm, case["input"], task="test:output")
                 missing = [x for x in rule.get("must_include", []) if not _includes(answer, x)]
                 forbidden = [x for x in rule.get("must_not_include", []) if _includes(answer, x)]
                 notes = []
@@ -109,6 +136,10 @@ def run_tests(pkg: Path, llm: LLM, *, judge: bool = False, concurrency: int = 4)
 
     with ThreadPoolExecutor(max_workers=max(1, concurrency)) as pool:
         results = list(pool.map(run_case, cases))
+    return {**summarize(results), "answers": answers}
+
+
+def summarize(results: list[dict]) -> dict:
     scores = [r["judge_score"] for r in results if "judge_score" in r]
     return {
         "total": len(results),
@@ -116,3 +147,30 @@ def run_tests(pkg: Path, llm: LLM, *, judge: bool = False, concurrency: int = 4)
         "results": results,
         "judge_score": round(sum(scores) / len(scores), 2) if scores else None,
     }
+
+
+PLAIN_PROMPT = "你是一个能力很强的中文助手。认真完成用户的任务，最后给出明确的结论或交付物。"
+
+
+def compare_with_plain(pkg: Path, llm: LLM, answers: dict[str, str], *, concurrency: int = 4) -> dict:
+    """同一道题，不装 Skill 再答一遍，匿名对比。正反两种顺序各判一次，结论不一致就算差不多。"""
+    cases = {c["id"]: c for c in json.loads((pkg / "tests" / "cases.json").read_text(encoding="utf-8"))}
+
+    def judge(task: str, a: str, b: str) -> tuple[str, str]:
+        data = ask_json(llm, "compare", compare_prompt(), f"任务：{task}\n\n【A 的回答】\n{a}\n\n【B 的回答】\n{b}", context={"a": a, "b": b})
+        return str(data.get("winner", "tie")).strip().upper(), str(data.get("reason", ""))
+
+    def run(cid: str) -> dict | None:
+        task, with_skill = cases[cid]["input"], answers[cid]
+        try:
+            plain = llm.complete("plain", PLAIN_PROMPT, task, context={"input": task})
+            first, why = judge(task, with_skill, plain)
+            second, _ = judge(task, plain, with_skill)
+        except LLMError:
+            return None
+        outcome = "better" if (first, second) == ("A", "B") else "worse" if (first, second) == ("B", "A") else "same"
+        return {"id": cid, "name": cases[cid]["name"], "outcome": outcome, "reason": why if outcome != "same" else "两种顺序的判断不一致，或认为差不多", "plain_excerpt": plain[:400]}
+
+    with ThreadPoolExecutor(max_workers=max(1, concurrency)) as pool:
+        items = [r for r in pool.map(run, sorted(answers)) if r]
+    return {"better": sum(r["outcome"] == "better" for r in items), "same": sum(r["outcome"] == "same" for r in items), "worse": sum(r["outcome"] == "worse" for r in items), "skipped": len(answers) - len(items), "items": items}
